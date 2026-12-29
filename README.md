@@ -25,9 +25,9 @@ Run `python3 -m http.server`, then open http://localhost:8000.
 
 In the repository, open Settings, then Pages, and deploy from the `main` branch root.
 
-## Map styles
+## Terrain
 
-The Political and Physical buttons switch the background. Physical downloads open elevation tiles for the area in view and shades them in the browser, so it stays sharp when you zoom in. If those tiles cannot load, it falls back to the picture in `data/relief/`. River and region names come from `data/physical.json`.
+The page downloads open elevation tiles for the area in view and shades them in the browser, so it stays sharp when you zoom in. If those tiles cannot load, it falls back to the picture in `data/relief/`. River and region names come from `data/physical.json`.
 
 ## Credits
 
@@ -35,4 +35,4 @@ Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Tile
 
 Relief, rivers, lakes and region names: Natural Earth (public domain).
 
-Outlines: Natural Earth, through `world-atlas`, and US Census Bureau, through `us-atlas`. Map code: D3.
+Coastlines: Natural Earth, through `world-atlas`. Map code: D3.

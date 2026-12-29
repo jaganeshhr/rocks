@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Rock collection map</title>
-<meta name="claude:search" content="Interactive world map with a pin for the place each rock in a collection comes from. Switch between a political and a physical (relief) view, search by name or place, filter by rock type, and tap a pin or list row for details. A clean full-screen map with colored pins beside a list; also called a rock map, mineral locality map or specimen map.">
+<meta name="claude:search" content="Interactive world map with a pin for the place each rock in a collection comes from. Shaded terrain sharpens as you zoom in. Search by name or place, filter by rock type, and tap a pin or list row for details. A clean full-screen physical relief map with colored pins beside a list; also called a rock map, mineral locality map or specimen map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--hi:#a1b2f7;--on:#17191b;--wash:light-dark(#eceffe,#20253a);--bg:light-dark(#fff,#111315);--ink:light-dark(#17191b,#f1f1ef);--dim:light-dark(#62676b,#a2a8ac);--line:light-dark(#e2e3e2,#2b2f32);--sea:light-dark(#f6f7fd,#0b0d12);--land:light-dark(#dadde8,#272b36);--edge:light-dark(#fff,#0b0d12);
+:root{color-scheme:light dark;--hi:#a1b2f7;--on:#17191b;--wash:light-dark(#eceffe,#20253a);--bg:light-dark(#fff,#111315);--ink:light-dark(#17191b,#f1f1ef);--dim:light-dark(#62676b,#a2a8ac);--line:light-dark(#e2e3e2,#2b2f32);--sea:light-dark(#f6f7fd,#0b0d12);
 --igneous:light-dark(#d43a2f,#ff6a5c);--sedimentary:light-dark(#b87a00,#f0b429);--metamorphic:light-dark(#7446c4,#ac86f5);--mineral:light-dark(#00857c,#2cc4b8);--fossil:light-dark(#2867c9,#6ba3ff);--other:light-dark(#5b6165,#a2a8ac);--shade:light-dark(#0000,#0a0e1a73);--water:light-dark(#1f5583,#bcdcf7);--halo:light-dark(#ffffffb3,#0a0e1ab3);--unsorted:light-dark(#33383c,#d5d8da)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -48,9 +48,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .pin i{width:16px;height:16px;border-radius:50%;background:var(--c);border:2.5px solid var(--bg);box-shadow:0 1px 4px #0006;font:700 13px/1 "Schibsted Grotesk",sans-serif;display:grid;place-items:center;transition:width .15s,height .15s}
 .pin.many i{width:32px;height:32px;background:var(--hi);color:var(--on);border:2px solid var(--bg)}
 .pin.on{z-index:2}.pin.on i{width:24px;height:24px;outline:4px solid var(--hi);outline-offset:1px}
-#view{position:absolute;left:12px;top:12px;z-index:3;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;cursor:default}
-#view button{height:40px;padding:0 12px;border:0;border-radius:7px;background:none;font-size:14px}
-#view button[aria-pressed=true]{background:var(--hi);color:var(--on)}
 #credit{position:absolute;left:8px;bottom:8px;right:72px;margin:0;z-index:3;font-size:13px;line-height:1.3;pointer-events:none}
 #credit a{pointer-events:auto;display:inline-block;color:var(--ink);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:3px 7px;border-radius:6px}
 #ctl{position:absolute;right:12px;bottom:12px;display:grid;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;z-index:3;cursor:default}
@@ -62,10 +59,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 <main id="map" aria-label="Map of rock locations">
   <canvas id="base" aria-hidden="true"></canvas>
   <div id="pins"></div>
-  <div id="view" role="group" aria-label="Map style">
-    <button id="v-political" aria-pressed="true">Political</button>
-    <button id="v-physical" aria-pressed="false">Physical</button>
-  </div>
   <p id="credit" hidden><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener"></a></p>
   <div id="ctl">
     <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -109,19 +102,11 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 
 // The world is drawn once, 1024 units wide, then only moved and scaled.
 const S=1024,proj=d3.geoMercator().scale(S/(2*Math.PI)).translate([S/2,S/2]).rotate([-11,0]);
-let land,borders,states,labels=[],rocks=[],T=d3.zoomIdentity,W=0,H=0;
+let land,phys,rocks=[],T=d3.zoomIdentity,W=0,H=0;
 let type='',only=null,sel=null;
 
 const shape=g=>{const p=new Path2D();d3.geoPath(proj,p)(g);return p};
-const label=(f,minor)=>{
-  let g=f.geometry;if(!g)return;
-  if(g.type==='MultiPolygon')g={type:'Polygon',coordinates:d3.greatest(g.coordinates,c=>d3.geoArea({type:'Polygon',coordinates:c}))};
-  const path=d3.geoPath(proj),b=path.bounds(g),c=path.centroid(g);
-  labels.push({name:f.properties.name,x:c[0],y:c[1],w:b[1][0]-b[0][0],minor});
-};
-
 // Backup relief picture, used where live terrain cannot load: 8 tiles across and 7 down, 1024 px each.
-let view='political',phys=null,wait=null;
 const tiles={};
 const tile=n=>{
   if(!tiles[n]){const i=tiles[n]=new Image();i.onload=()=>{i.ok=true;draw()};i.src=`data/relief/${n}.webp`}
@@ -207,9 +192,9 @@ function terrain(r){
   clearTimeout(asking);if(dem!==false)asking=setTimeout(ask,140); // wait until the map settles
 }
 function credit(){
-  $('credit').hidden=view!=='physical'||dem===null;
+  $('credit').hidden=dem===null;
   const a=$('credit').firstElementChild;
-  a.textContent=dem?'Terrain data: Tilezen, USGS and others':'Low-detail relief here. Sharp terrain on the live site';
+  a.textContent=dem?'Terrain data: Tilezen, USGS and others':'Sharper on the live site';
   a.href=dem?'https://github.com/tilezen/joerd/blob/master/docs/attribution.md':'https://jaganeshhr.github.io/rocks/';
 }
 
@@ -228,57 +213,32 @@ function circles(r,tint){
 }
 
 function draw(){
-  if(!land)return;
-  const r=devicePixelRatio||1,flat=view==='political';
+  const r=devicePixelRatio||1,close=dem&&T.k>30; // the drawn rivers and coasts are too coarse up close
   const tint=n=>{canvas.style.color=`var(${n})`;return getComputedStyle(canvas).color};
-  const world=()=>ctx.setTransform(r*T.k,0,0,r*T.k,r*T.x,r*T.y);
   ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);ctx.lineJoin='round';
-  if(flat){
-    world();ctx.fillStyle=tint('--land');ctx.fill(land);
-    ctx.strokeStyle=tint('--edge');
-    if(states&&T.k>1.6){ctx.lineWidth=.6/T.k;ctx.stroke(states)}
-    ctx.lineWidth=1.1/T.k;ctx.stroke(borders);
-  }else{
-    relief(r);terrain(r);world();
-    const close=dem&&T.k>30; // the drawn rivers and coasts are too coarse up close
-    ctx.strokeStyle='#4d86b8';
-    if(phys&&T.k>2&&!close){
-      ctx.fillStyle='#b9d8f0';ctx.lineWidth=.6/T.k;ctx.fill(phys.lakes);ctx.stroke(phys.lakes);
-      ctx.lineWidth=(T.k>6?1.2:.7)/T.k;ctx.stroke(phys.rivers);
-    }
-    if(!close){ctx.lineWidth=.6/T.k;ctx.stroke(land)}
-    ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=tint('--shade');ctx.fillRect(0,0,W,H);
+  relief(r);terrain(r);
+  ctx.setTransform(r*T.k,0,0,r*T.k,r*T.x,r*T.y);
+  ctx.strokeStyle='#4d86b8';
+  if(phys&&T.k>2&&!close){
+    ctx.fillStyle='#b9d8f0';ctx.lineWidth=.6/T.k;ctx.fill(phys.lakes);ctx.stroke(phys.lakes);
+    ctx.lineWidth=(T.k>6?1.2:.7)/T.k;ctx.stroke(phys.rivers);
   }
+  if(land&&!close){ctx.lineWidth=.6/T.k;ctx.stroke(land)}
+  ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=tint('--shade');ctx.fillRect(0,0,W,H);
   circles(r,tint);
   ctx.setTransform(r,0,0,r,0,0);
-  const ink=tint('--dim'),onLand=tint('--ink'),onSea=tint('--water'),halo=tint('--halo');
-  ctx.textAlign='center';ctx.textBaseline='middle';
+  const onLand=tint('--ink'),onSea=tint('--water');
+  ctx.strokeStyle=tint('--halo');ctx.lineWidth=3;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='italic 500 13px "Schibsted Grotesk",sans-serif';
   const used=[];
-  for(const l of flat?labels:phys?.labels||[]){
-    if(l.minor&&T.k<5)continue;
+  for(const l of phys?.labels||[]){
     const x=T.applyX(l.x),y=T.applyY(l.y);if(x<0||x>W||y<0||y>H)continue;
-    ctx.font=`${flat?'':'italic '}${l.minor?400:500} 13px "Schibsted Grotesk",sans-serif`;
     const w=ctx.measureText(l.name).width;
-    if(w>l.w*T.k*(flat?.85:1.1)||used.some(u=>u.name===l.name||Math.abs(u.x-x)<(u.w+w)/2+6&&Math.abs(u.y-y)<18))continue;
+    if(w>l.w*T.k*1.1||used.some(u=>u.name===l.name||Math.abs(u.x-x)<(u.w+w)/2+6&&Math.abs(u.y-y)<18))continue;
     used.push({x,y,w,name:l.name});
-    if(!flat){ctx.strokeStyle=halo;ctx.lineWidth=3;ctx.strokeText(l.name,x,y)}
-    ctx.fillStyle=flat?ink:l.sea?onSea:onLand;ctx.fillText(l.name,x,y);
+    ctx.strokeText(l.name,x,y);ctx.fillStyle=l.sea?onSea:onLand;ctx.fillText(l.name,x,y);
   }
 }
-
-function setView(v){
-  view=v==='physical'?v:'political';
-  for(const n of ['political','physical'])$('v-'+n).setAttribute('aria-pressed',n===view);
-  try{localStorage.setItem('rock-map-view',view)}catch{}
-  credit();
-  if(view==='physical')wait??=fetch('data/physical.json').then(r=>r.json()).then(d=>{
-    phys={lakes:shape(d.lakes),rivers:shape(d.rivers),labels:d.labels.map(([name,x,y,w,rank,sea])=>({name,x,y,w,sea}))};draw();
-  }).catch(e=>{wait=null;console.error(e)});
-  draw();
-}
-$('v-political').onclick=()=>setView('political');
-$('v-physical').onclick=()=>setView('physical');
-$('view').addEventListener('dblclick',e=>e.stopPropagation());
 
 const shown=(all)=>{
   const q=$('q').value.trim().toLowerCase();
@@ -325,7 +285,7 @@ function render(){
       if(r.notes)m.append(el('p','',r.notes));
       m.append(el('p','d',[cap(r.type),r.acquired].filter(Boolean).join(', ')));
       m.append(el('p','d',`Likely within ${dist(r.radius)} of the pin.`));
-      const z=el('button','area','Show area');z.onclick=()=>{setView('physical');area(r)}; // the political map is blank this close
+      const z=el('button','area','Show area');z.onclick=()=>area(r);
       const a=el('a','','Open in OpenStreetMap');a.target='_blank';a.rel='noopener';
       a.href=`https://www.openstreetmap.org/#map=${Math.round(24-Math.log2(r.radius))}/${r.lat}/${r.lon}`;
       m.append(z,a);li.append(m);
@@ -353,7 +313,7 @@ function pick(id,fly){
   render();
   if(!r)return;
   const li=ul.querySelector(`[data-id="${id}"]`);li?.scrollIntoView({block:'nearest'});
-  if(fly){li?.querySelector('.row').focus({preventScroll:true});const k=Math.max(T.k,view==='physical'&&dem?60:8);go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
+  if(fly){li?.querySelector('.row').focus({preventScroll:true});const k=Math.max(T.k,dem?60:8);go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
 }
 function area(r){const k=Math.min(zoom.scaleExtent()[1],Math.min(W,H)*.34/units(r));go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
 function size(){
@@ -371,16 +331,16 @@ $('home').onclick=()=>{sel=null;only=null;render();$('list').scrollTop=0;fit(roc
 $('clear').onclick=()=>{only=null;render()};
 $('ctl').addEventListener('dblclick',e=>e.stopPropagation());
 
-// Local copy first; the CDN copy covers a checkout without the data folder.
-const atlas=async(file,pkg)=>{
-  for(const u of [`data/${file}`,`https://cdn.jsdelivr.net/npm/${pkg}/${file}`])
-    try{const r=await fetch(u);if(r.ok)return await r.json()}catch{}
-  return null;
+// Coastlines, rivers and names are extras: the map and list never wait for them.
+const load=async(file,use)=>{
+  try{const r=await fetch(`data/${file}`);if(!r.ok)throw Error(`${file}: ${r.status}`);use(await r.json());draw()}catch(e){console.error(e)}
 };
+load('land-50m.json',d=>land=shape(topojson.feature(d,d.objects.land)));
+load('physical.json',d=>phys={lakes:shape(d.lakes),rivers:shape(d.rivers),labels:d.labels.map(([name,x,y,w,rank,sea])=>({name,x,y,w,sea}))});
 
 async function start(saved){
   try{
-    const [rows,world,us]=await Promise.all([d3.csv('rocks.csv'),atlas('countries-50m.json','world-atlas@2.0.2'),atlas('states-10m.json','us-atlas@3.0.1')]);
+    const rows=await d3.csv('rocks.csv');
     rocks=rows.map((r,i)=>{
       const lat=parseFloat(r.lat),lon=parseFloat(r.lon),t=(r.type||'').trim().toLowerCase();
       if(!r.name||!isFinite(lat)||!isFinite(lon))return null;
@@ -394,30 +354,18 @@ async function start(saved){
       b.append(t?cap(t):'All');b.onclick=()=>{type=type===t?'':t;only=null;render()};return b;
     }));
     $('types').hidden=have.length<2;
-    if(world){
-      const c=world.objects.countries;
-      land=shape(topojson.feature(world,world.objects.land));borders=shape(topojson.mesh(world,c,(a,b)=>a!==b));
-      topojson.feature(world,c).features.forEach(f=>label(f));
-    }
-    if(us){
-      states=shape(topojson.mesh(us,us.objects.states,(a,b)=>a!==b));
-      topojson.feature(us,us.objects.states).features.forEach(f=>label(f,true));
-    }
-    labels.sort((a,b)=>!!a.minor-!!b.minor||b.w-a.w);
     size();stage.call(zoom);
     if(saved?.q)$('q').value=saved.q;
     if(saved?.type&&have.includes(saved.type))type=saved.type;
-    let v=saved?.view;try{v??=localStorage.getItem('rock-map-view')}catch{}
-    setView(v);render();fit(rocks,true);
+    render();fit(rocks,true);
     const watch=new ResizeObserver(()=>{size();draw();pins()});watch.observe(map);
     const theme=new MutationObserver(draw);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
     document.fonts?.ready.then(draw);
-    if(!world)$('note').textContent='The map outline could not load. Pins and list still work.';
   }catch(err){console.error(err);$('count').textContent='';$('note').textContent='The rock list could not load. Check that rocks.csv sits beside this page, then reload.'}
 }
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({q:$('q').value,type,view}));
+hot?.snapshot?.(()=>({q:$('q').value,type}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
