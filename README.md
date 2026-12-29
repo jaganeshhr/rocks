@@ -1,0 +1,32 @@
+# Rock collection map
+
+An interactive web map of where each rock in the collection comes from. It is a static page with no build step.
+
+## Add rocks
+
+1. Put your list in `private/my_rocks.csv`. Git ignores that folder, so exact coordinates stay off GitHub.
+2. Run `python3 add_rocks.py private/my_rocks.csv`.
+3. Commit the updated `rocks.csv`.
+
+```csv
+name,type,place,lat,lon,precision,acquired,notes,photo
+Vesicular basalt,igneous,"Example Quarry, FL",29.0000,-82.0000,site,Collected 2025,Olivine visible,photos/basalt.jpg
+```
+
+- `type`: igneous, sedimentary, metamorphic, mineral, fossil or other; leave blank if not identified yet (shows as Unsorted)
+- `precision`: `site` for exact coordinates, which are shifted 250–750 m in a random direction; `area` for a town or region center, which is kept as given and drawn as a ring
+- `photo`: optional, a file in `photos/`
+
+Do not type exact coordinates straight into `rocks.csv`. That file is published as it is, and Git keeps old versions.
+
+## View it locally
+
+Run `python3 -m http.server`, then open http://localhost:8000.
+
+## Host it
+
+In the repository, open Settings, then Pages, and deploy from the `main` branch root.
+
+## Credits
+
+Outlines: Natural Earth, through `world-atlas`, and US Census Bureau, through `us-atlas`. Map code: D3.
