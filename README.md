@@ -27,6 +27,12 @@ Run `python3 -m http.server`, then open http://localhost:8000.
 
 In the repository, open Settings, then Pages, and deploy from the `main` branch root.
 
+## Map styles
+
+The Political and Physical buttons switch the background. Physical uses the relief tiles in `data/relief/`, with rivers, lakes and region names from `data/physical.json`.
+
 ## Credits
+
+Relief, rivers, lakes and region names: Natural Earth (public domain).
 
 Outlines: Natural Earth, through `world-atlas`, and US Census Bureau, through `us-atlas`. Map code: D3.

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Rock collection map</title>
-<meta name="claude:search" content="Interactive world map with a pin for the place each rock in a collection comes from. Search by name or place, filter by rock type, and tap a pin or list row for details. A clean full-screen map with colored pins beside a list; also called a rock map, mineral locality map or specimen map.">
+<meta name="claude:search" content="Interactive world map with a pin for the place each rock in a collection comes from. Switch between a political and a physical (relief) view, search by name or place, filter by rock type, and tap a pin or list row for details. A clean full-screen map with colored pins beside a list; also called a rock map, mineral locality map or specimen map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--hi:#a1b2f7;--on:#17191b;--wash:light-dark(#eceffe,#20253a);--bg:light-dark(#fff,#111315);--ink:light-dark(#17191b,#f1f1ef);--dim:light-dark(#62676b,#a2a8ac);--line:light-dark(#e2e3e2,#2b2f32);--sea:light-dark(#f6f7fd,#0b0d12);--land:light-dark(#dadde8,#272b36);--edge:light-dark(#fff,#0b0d12);
---igneous:light-dark(#d43a2f,#ff6a5c);--sedimentary:light-dark(#b87a00,#f0b429);--metamorphic:light-dark(#7446c4,#ac86f5);--mineral:light-dark(#00857c,#2cc4b8);--fossil:light-dark(#2867c9,#6ba3ff);--other:light-dark(#5b6165,#a2a8ac);--unsorted:light-dark(#33383c,#d5d8da)}
+--igneous:light-dark(#d43a2f,#ff6a5c);--sedimentary:light-dark(#b87a00,#f0b429);--metamorphic:light-dark(#7446c4,#ac86f5);--mineral:light-dark(#00857c,#2cc4b8);--fossil:light-dark(#2867c9,#6ba3ff);--other:light-dark(#5b6165,#a2a8ac);--shade:light-dark(#0000,#0a0e1a73);--water:light-dark(#1f5583,#bcdcf7);--halo:light-dark(#ffffffb3,#0a0e1ab3);--unsorted:light-dark(#33383c,#d5d8da)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -49,6 +49,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .pin.area i{background:var(--bg);border:4px solid var(--c)}
 .pin.many i{width:32px;height:32px;background:var(--hi);color:var(--on);border:2px solid var(--bg)}
 .pin.on{z-index:2}.pin.on i{width:24px;height:24px;outline:4px solid var(--hi);outline-offset:1px}
+#view{position:absolute;left:12px;top:12px;z-index:3;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;cursor:default}
+#view button{height:40px;padding:0 12px;border:0;border-radius:7px;background:none;font-size:14px}
+#view button[aria-pressed=true]{background:var(--hi);color:var(--on)}
 #ctl{position:absolute;right:12px;bottom:12px;display:grid;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;z-index:3;cursor:default}
 #ctl button{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
 @media(hover:hover){#ctl button:hover,.row:hover,#types button:not([aria-pressed=true]):hover{background:var(--wash)}}
@@ -58,6 +61,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 <main id="map" aria-label="Map of rock locations">
   <canvas id="base" aria-hidden="true"></canvas>
   <div id="pins"></div>
+  <div id="view" role="group" aria-label="Map style">
+    <button id="v-political" aria-pressed="true">Political</button>
+    <button id="v-physical" aria-pressed="false">Physical</button>
+  </div>
   <div id="ctl">
     <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -110,28 +117,77 @@ const label=(f,minor)=>{
   labels.push({name:f.properties.name,x:c[0],y:c[1],w:b[1][0]-b[0][0],minor});
 };
 
-function draw(){
-  if(!land)return;
-  const r=devicePixelRatio||1,css=getComputedStyle(document.documentElement);
-  const tint=n=>{canvas.style.color=`var(${n})`;return getComputedStyle(canvas).color};
-  ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);
-  ctx.setTransform(r*T.k,0,0,r*T.k,r*T.x,r*T.y);
-  ctx.fillStyle=tint('--land');ctx.fill(land);
-  ctx.strokeStyle=tint('--edge');ctx.lineJoin='round';
-  if(states&&T.k>1.6){ctx.lineWidth=.6/T.k;ctx.stroke(states)}
-  ctx.lineWidth=1.1/T.k;ctx.stroke(borders);
-  ctx.setTransform(r,0,0,r,0,0);
-  ctx.fillStyle=tint('--dim');ctx.textAlign='center';ctx.textBaseline='middle';
-  const used=[];
-  for(const l of labels){
-    if(l.minor&&T.k<5)continue;
-    const x=T.applyX(l.x),y=T.applyY(l.y);if(x<0||x>W||y<0||y>H)continue;
-    ctx.font=`${l.minor?400:500} 13px "Schibsted Grotesk",sans-serif`;
-    const w=ctx.measureText(l.name).width;
-    if(w>l.w*T.k*.85||used.some(u=>Math.abs(u.x-x)<(u.w+w)/2+6&&Math.abs(u.y-y)<18))continue;
-    used.push({x,y,w});ctx.fillText(l.name,x,y);
+// Physical view: relief tiles in the same projection, 8 across and 7 down, 1024 px each.
+let view='political',phys=null,wait=null;
+const tiles={};
+const tile=n=>{
+  if(!tiles[n]){const i=tiles[n]=new Image();i.onload=()=>{i.ok=true;draw()};i.src=`data/relief/${n}.webp`}
+  return tiles[n].ok?tiles[n]:null;
+};
+function relief(r){
+  const put=(i,x0,y0,x1,y1)=>{ // whole device pixels, so no seams show
+    const a=Math.round((x0*T.k+T.x)*r),b=Math.round((y0*T.k+T.y)*r),c=Math.round((x1*T.k+T.x)*r),d=Math.round((y1*T.k+T.y)*r);
+    ctx.drawImage(i,a,b,c-a,d-b);
+  };
+  ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingQuality='high';
+  const w=tile('world');if(w)put(w,0,0,S,896);
+  if(T.k*r>2.2){
+    const cell=S/8,at=(v,o,n)=>Math.max(0,Math.min(n,Math.floor((v-o)/T.k/cell)));
+    for(let y=at(0,T.y,6);y<=at(H,T.y,6);y++)for(let x=at(0,T.x,7);x<=at(W,T.x,7);x++){
+      const i=tile(`${x}-${y}`);if(i)put(i,x*cell,y*cell,(x+1)*cell,(y+1)*cell);
+    }
   }
 }
+
+function draw(){
+  if(!land)return;
+  const r=devicePixelRatio||1,flat=view==='political';
+  const tint=n=>{canvas.style.color=`var(${n})`;return getComputedStyle(canvas).color};
+  const world=()=>ctx.setTransform(r*T.k,0,0,r*T.k,r*T.x,r*T.y);
+  ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);ctx.lineJoin='round';
+  if(flat){
+    world();ctx.fillStyle=tint('--land');ctx.fill(land);
+    ctx.strokeStyle=tint('--edge');
+    if(states&&T.k>1.6){ctx.lineWidth=.6/T.k;ctx.stroke(states)}
+    ctx.lineWidth=1.1/T.k;ctx.stroke(borders);
+  }else{
+    relief(r);world();
+    ctx.strokeStyle='#4d86b8';
+    if(phys&&T.k>2){
+      ctx.fillStyle='#b9d8f0';ctx.lineWidth=.6/T.k;ctx.fill(phys.lakes);ctx.stroke(phys.lakes);
+      ctx.lineWidth=(T.k>6?1.2:.7)/T.k;ctx.stroke(phys.rivers);
+    }
+    ctx.lineWidth=.6/T.k;ctx.stroke(land);
+    ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=tint('--shade');ctx.fillRect(0,0,W,H);
+  }
+  ctx.setTransform(r,0,0,r,0,0);
+  const ink=tint('--dim'),onLand=tint('--ink'),onSea=tint('--water'),halo=tint('--halo');
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const used=[];
+  for(const l of flat?labels:phys?.labels||[]){
+    if(l.minor&&T.k<5)continue;
+    const x=T.applyX(l.x),y=T.applyY(l.y);if(x<0||x>W||y<0||y>H)continue;
+    ctx.font=`${flat?'':'italic '}${l.minor?400:500} 13px "Schibsted Grotesk",sans-serif`;
+    const w=ctx.measureText(l.name).width;
+    if(w>l.w*T.k*(flat?.85:1.1)||used.some(u=>u.name===l.name||Math.abs(u.x-x)<(u.w+w)/2+6&&Math.abs(u.y-y)<18))continue;
+    used.push({x,y,w,name:l.name});
+    if(!flat){ctx.strokeStyle=halo;ctx.lineWidth=3;ctx.strokeText(l.name,x,y)}
+    ctx.fillStyle=flat?ink:l.sea?onSea:onLand;ctx.fillText(l.name,x,y);
+  }
+}
+
+function setView(v){
+  view=v==='physical'?v:'political';
+  for(const n of ['political','physical'])$('v-'+n).setAttribute('aria-pressed',n===view);
+  try{localStorage.setItem('rock-map-view',view)}catch{}
+  if(view==='physical')wait??=fetch('data/physical.json').then(r=>r.json()).then(d=>{
+    phys={lakes:shape(d.lakes),rivers:shape(d.rivers),labels:d.labels.map(([name,x,y,w,rank,sea])=>({name,x,y,w,sea}))};draw();
+  }).catch(e=>{wait=null;console.error(e)});
+  draw();
+}
+$('v-political').onclick=()=>setView('political');
+$('v-physical').onclick=()=>setView('physical');
+$('view').addEventListener('dblclick',e=>e.stopPropagation());
 
 const shown=(all)=>{
   const q=$('q').value.trim().toLowerCase();
@@ -258,7 +314,8 @@ async function start(saved){
     size();stage.call(zoom);
     if(saved?.q)$('q').value=saved.q;
     if(saved?.type&&have.includes(saved.type))type=saved.type;
-    render();fit(rocks,true);
+    let v=saved?.view;try{v??=localStorage.getItem('rock-map-view')}catch{}
+    setView(v);render();fit(rocks,true);
     const watch=new ResizeObserver(()=>{size();draw();pins()});watch.observe(map);
     const theme=new MutationObserver(draw);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
@@ -267,7 +324,7 @@ async function start(saved){
   }catch(err){console.error(err);$('count').textContent='';$('note').textContent='The rock list could not load. Check that rocks.csv sits beside this page, then reload.'}
 }
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({q:$('q').value,type}));
+hot?.snapshot?.(()=>({q:$('q').value,type,view}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
