@@ -71,7 +71,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
   <div id="ctl">
     <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-    <button id="fit" aria-label="Show all rocks"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="home" aria-label="Home: zoom out to all rocks" title="Home"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg></button>
   </div>
 </main>
 <style>
@@ -350,7 +350,7 @@ function size(){
 $('q').oninput=()=>{only=null;render()};
 $('in').onclick=()=>stage.transition().duration(200).call(zoom.scaleBy,2);
 $('out').onclick=()=>stage.transition().duration(200).call(zoom.scaleBy,.5);
-$('fit').onclick=()=>fit(shown());
+$('home').onclick=()=>{sel=null;only=null;render();$('list').scrollTop=0;fit(rocks)};
 $('clear').onclick=()=>{only=null;render()};
 $('ctl').addEventListener('dblclick',e=>e.stopPropagation());
 
