@@ -7,13 +7,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111315);--ink:light-dark(#17191b,#f1f1ef);--dim:light-dark(#62676b,#a2a8ac);--line:light-dark(#e2e3e2,#2b2f32);--sea:light-dark(#f7f8f7,#0b0d0e);--land:light-dark(#dcdedb,#272b2e);--edge:light-dark(#fff,#0b0d0e);
+:root{color-scheme:light dark;--hi:#a1b2f7;--on:#17191b;--wash:light-dark(#eceffe,#20253a);--bg:light-dark(#fff,#111315);--ink:light-dark(#17191b,#f1f1ef);--dim:light-dark(#62676b,#a2a8ac);--line:light-dark(#e2e3e2,#2b2f32);--sea:light-dark(#f6f7fd,#0b0d12);--land:light-dark(#dadde8,#272b36);--edge:light-dark(#fff,#0b0d12);
 --igneous:light-dark(#d43a2f,#ff6a5c);--sedimentary:light-dark(#b87a00,#f0b429);--metamorphic:light-dark(#7446c4,#ac86f5);--mineral:light-dark(#00857c,#2cc4b8);--fossil:light-dark(#2867c9,#6ba3ff);--other:light-dark(#5b6165,#a2a8ac);--unsorted:light-dark(#33383c,#d5d8da)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/340px minmax(0,1fr);grid-template-areas:"head map" "list map";overflow:hidden}
 button,input{font:inherit;color:inherit}button{cursor:pointer}
+::selection{background:var(--hi);color:var(--on)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media(max-width:699px){body{grid-template:auto minmax(0,1fr) 38%/minmax(0,1fr);grid-template-areas:"head" "map" "list"}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -25,10 +26,12 @@ header{grid-area:head;padding:20px 16px 12px;border-bottom:1px solid var(--line)
 h1{font-size:24px;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:0}
 #count{color:var(--dim);font-size:14px;margin:4px 0 12px}
 #q{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--sea);padding:0 12px;font-size:16px}
+#q:hover,#q:focus{border-color:var(--hi)}#q:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 40%,transparent)}
 #q::placeholder{color:var(--dim);opacity:1}
 #types{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 #types button{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;background:none;font-size:14px;display:flex;align-items:center;gap:7px}
-#types button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#types button[aria-pressed=true]{background:var(--hi);color:var(--on);border-color:var(--hi)}
+#types button[aria-pressed=true] .dot{box-shadow:0 0 0 2px #fff}
 .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
 @media(max-width:699px){header{padding:14px 16px 10px}.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}#count{margin:0 0 10px}#types{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}#types button{flex:none}}
 </style>
@@ -44,10 +47,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .pin{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;display:grid;place-items:center}
 .pin i{width:16px;height:16px;border-radius:50%;background:var(--c);border:2.5px solid var(--bg);box-shadow:0 1px 4px #0006;font:700 13px/1 "Schibsted Grotesk",sans-serif;display:grid;place-items:center;transition:width .15s,height .15s}
 .pin.area i{background:var(--bg);border:4px solid var(--c)}
-.pin.many i{width:28px;height:28px;background:var(--ink);color:var(--bg);border:0}
-.pin.on{z-index:2}.pin.on i{width:24px;height:24px;outline:2px solid var(--ink);outline-offset:2px}
+.pin.many i{width:32px;height:32px;background:var(--hi);color:var(--on);border:2px solid var(--bg)}
+.pin.on{z-index:2}.pin.on i{width:24px;height:24px;outline:4px solid var(--hi);outline-offset:1px}
 #ctl{position:absolute;right:12px;bottom:12px;display:grid;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;z-index:3;cursor:default}
 #ctl button{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
+@media(hover:hover){#ctl button:hover,.row:hover,#types button:not([aria-pressed=true]):hover{background:var(--wash)}}
 #ctl button+button{border-top:1px solid var(--line)}
 #ctl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -67,12 +71,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .row{width:100%;min-height:60px;padding:10px 16px;border:0;background:none;text-align:left;display:flex;align-items:center;gap:12px}
 .row:focus-visible{outline-offset:-2px}
 .row b{display:block;font-weight:500}.row small{display:block;font-size:14px;color:var(--dim)}
-li.on{background:var(--sea)}li.on .row b{font-weight:700}
+li.on{background:var(--wash)}li.on .row b{font-weight:700}
 .more{padding:0 16px 14px 38px;font-size:15px}.more p{margin:0 0 6px}.more .d{color:var(--dim);font-size:14px}
 .more img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:10px}
-.more a{color:inherit;display:inline-block;padding:10px 0;text-underline-offset:3px}
+.more a{color:inherit;text-decoration-color:var(--hi);text-decoration-thickness:2px;display:inline-block;padding:10px 0;text-underline-offset:3px}
 #note{padding:12px 16px;margin:0;font-size:14px;color:var(--dim)}
-#here{display:flex;justify-content:space-between;align-items:center;padding:4px 16px;border-bottom:1px solid var(--line);font-size:14px}
+#here{background:var(--wash);display:flex;justify-content:space-between;align-items:center;padding:4px 16px;border-bottom:1px solid var(--line);font-size:14px}
 #here button{height:44px;border:0;background:none;text-decoration:underline;text-underline-offset:3px;padding:0}
 [hidden]{display:none!important}
 </style>
