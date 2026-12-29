@@ -29,9 +29,11 @@ In the repository, open Settings, then Pages, and deploy from the `main` branch 
 
 ## Map styles
 
-The Political and Physical buttons switch the background. Physical uses the relief tiles in `data/relief/`, with rivers, lakes and region names from `data/physical.json`.
+The Political and Physical buttons switch the background. Physical downloads open elevation tiles for the area in view and shades them in the browser, so it stays sharp when you zoom in. If those tiles cannot load, it falls back to the picture in `data/relief/`. River and region names come from `data/physical.json`.
 
 ## Credits
+
+Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Tilezen. See its [required attributions](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 Relief, rivers, lakes and region names: Natural Earth (public domain).
 

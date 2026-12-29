@@ -52,6 +52,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #view{position:absolute;left:12px;top:12px;z-index:3;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;cursor:default}
 #view button{height:40px;padding:0 12px;border:0;border-radius:7px;background:none;font-size:14px}
 #view button[aria-pressed=true]{background:var(--hi);color:var(--on)}
+#credit{position:absolute;left:8px;bottom:8px;right:72px;margin:0;z-index:3;font-size:13px;line-height:1.3;pointer-events:none}
+#credit a{pointer-events:auto;display:inline-block;color:var(--ink);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:3px 7px;border-radius:6px}
 #ctl{position:absolute;right:12px;bottom:12px;display:grid;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;z-index:3;cursor:default}
 #ctl button{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
 @media(hover:hover){#ctl button:hover,.row:hover,#types button:not([aria-pressed=true]):hover{background:var(--wash)}}
@@ -65,6 +67,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
     <button id="v-political" aria-pressed="true">Political</button>
     <button id="v-physical" aria-pressed="false">Physical</button>
   </div>
+  <p id="credit" hidden><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener"></a></p>
   <div id="ctl">
     <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -117,7 +120,7 @@ const label=(f,minor)=>{
   labels.push({name:f.properties.name,x:c[0],y:c[1],w:b[1][0]-b[0][0],minor});
 };
 
-// Physical view: relief tiles in the same projection, 8 across and 7 down, 1024 px each.
+// Backup relief picture, used where live terrain cannot load: 8 tiles across and 7 down, 1024 px each.
 let view='political',phys=null,wait=null;
 const tiles={};
 const tile=n=>{
@@ -131,12 +134,83 @@ function relief(r){
   };
   ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingQuality='high';
   const w=tile('world');if(w)put(w,0,0,S,896);
-  if(T.k*r>2.2){
+  if(dem===false&&T.k*r>2.2){
     const cell=S/8,at=(v,o,n)=>Math.max(0,Math.min(n,Math.floor((v-o)/T.k/cell)));
     for(let y=at(0,T.y,6);y<=at(H,T.y,6);y++)for(let x=at(0,T.x,7);x<=at(W,T.x,7);x++){
       const i=tile(`${x}-${y}`);if(i)put(i,x*cell,y*cell,(x+1)*cell,(y+1)*cell);
     }
   }
+}
+
+// Live terrain: open elevation tiles (Terrain Tiles on AWS), colored and shaded here at the zoom in view.
+const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',TURN=11/360*S,cache=new Map();
+let dem=null,asking=0,bad=0; // dem: null until the first tile answers, then true or false
+const ramp=(()=>{ // one color per 10 m, from -8000 to 7000 m
+  const c=d3.scaleLinear().clamp(true).interpolate(d3.interpolateRgb)
+    .domain([-6000,-2500,-200,-1,0,250,800,1600,2600,3600,4600,5600])
+    .range(['#6697c6','#85b3da','#b2d3ec','#cfe5f5','#82b491','#a5c497','#d2cd9e','#d8ba8e','#c59d7e','#b3968a','#dcd7d6','#ffffff']);
+  return d3.range(-800,700).map(i=>{const q=d3.rgb(c(i<0?Math.min(i*10,-1):i*10));return [q.r,q.g,q.b]});
+})();
+function shadeTile(img,z,y){
+  const N=256,c=el('canvas');c.width=c.height=N;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+  const d=g.getImageData(0,0,N,N),p=d.data,h=new Float32Array(N*N);
+  for(let i=0,j=0;i<h.length;i++,j+=4)h[i]=p[j]*256+p[j+1]+p[j+2]/256-32768;
+  const lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/2**z)));
+  const m=156543.03*Math.cos(lat)/2**z,ex=1.5*2**(Math.max(0,11-z)*.55)/m;
+  for(let v=0,i=0;v<N;v++)for(let u=0;u<N;u++,i++){
+    const a=u?1:0,b=u<N-1?1:0,e=v?1:0,f=v<N-1?1:0,sea=h[i]<0?.35:1;
+    const dx=(h[i+b]-h[i-a])/(a+b)*ex*sea,dy=(h[i+f*N]-h[i-e*N])/(e+f)*ex*sea;
+    // Light from the northwest, 45 degrees up; flat ground keeps its own color.
+    const lit=(dx*.5+dy*.5+.7071)/Math.sqrt(dx*dx+dy*dy+1)/.7071;
+    const k=lit<1?.42+.58*Math.max(0,lit):1+(lit-1)*.45,q=ramp[Math.max(0,Math.min(1499,Math.floor(h[i]/10)+800))],j=i*4;
+    p[j]=q[0]*k;p[j+1]=q[1]*k;p[j+2]=q[2]*k;p[j+3]=255;
+  }
+  g.putImageData(d,0,0);return c;
+}
+const level=r=>Math.max(2,Math.min(13,Math.round(Math.log2(T.k*S*r/256)+.2)));
+function inView(z){
+  const n=2**z,w=S/n,out=[],mx=(W/2-T.x)/T.k/w,my=(H/2-T.y)/T.k/w;
+  const x0=Math.floor((-T.x/T.k+TURN)/w),x1=Math.floor(((W-T.x)/T.k+TURN)/w);
+  const y0=Math.max(0,Math.floor(-T.y/T.k/w)),y1=Math.min(n-1,Math.floor((H-T.y)/T.k/w));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)out.push({x:((x%n)+n)%n,y,z,d:Math.hypot(x+.5-TURN/w-mx,y+.5-my)});
+  return out.sort((a,b)=>a.d-b.d);
+}
+function ask(){
+  const z=level(devicePixelRatio||1);
+  for(const t of [...(z>4?inView(z-3):[]),...inView(z)]){
+    const id=`${t.z}/${t.x}/${t.y}`;if(cache.has(id))continue;
+    const o={...t,c:null},i=new Image();cache.set(id,o);i.crossOrigin='anonymous';
+    i.onload=()=>{try{o.c=shadeTile(i,t.z,t.y);if(!dem){dem=true;credit()}}catch(e){console.error(e)}later()};
+    i.onerror=()=>{cache.delete(id);if(dem===null&&++bad>2){dem=false;credit()}later()};
+    i.src=DEM+id+'.png';
+  }
+  if(cache.size>220)for(const [id,o] of cache){ // drop the oldest that are out of use
+    if(cache.size<=160)break;
+    if(o.c&&o.z!==z&&o.z!==z-3||o.c&&o.used!==frame)cache.delete(id);
+  }
+}
+let frame=0,due=0;
+const later=()=>{due||=requestAnimationFrame(()=>{due=0;draw()})};
+function terrain(r){
+  frame++;const z=level(r);
+  ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingQuality='high';
+  for(const o of [...cache.values()].filter(o=>o.c&&o.z<=z).sort((a,b)=>a.z-b.z)){
+    const w=S/2**o.z;
+    for(const turn of [0,S]){
+      const x=o.x*w-TURN+turn,a=Math.round((x*T.k+T.x)*r),c=Math.round(((x+w)*T.k+T.x)*r);
+      const b=Math.round((o.y*w*T.k+T.y)*r),d=Math.round(((o.y+1)*w*T.k+T.y)*r);
+      if(c<0||a>W*r||d<0||b>H*r)continue;
+      o.used=frame;ctx.drawImage(o.c,a,b,c-a,d-b);
+    }
+  }
+  clearTimeout(asking);if(dem!==false)asking=setTimeout(ask,140); // wait until the map settles
+}
+function credit(){
+  $('credit').hidden=view!=='physical'||dem===null;
+  const a=$('credit').firstElementChild;
+  a.textContent=dem?'Terrain data: Tilezen, USGS and others':'Low-detail relief here. Sharp terrain on the live site';
+  a.href=dem?'https://github.com/tilezen/joerd/blob/master/docs/attribution.md':'https://jaganeshhr.github.io/rocks/';
 }
 
 function draw(){
@@ -151,13 +225,14 @@ function draw(){
     if(states&&T.k>1.6){ctx.lineWidth=.6/T.k;ctx.stroke(states)}
     ctx.lineWidth=1.1/T.k;ctx.stroke(borders);
   }else{
-    relief(r);world();
+    relief(r);terrain(r);world();
+    const close=dem&&T.k>30; // the drawn rivers and coasts are too coarse up close
     ctx.strokeStyle='#4d86b8';
-    if(phys&&T.k>2){
+    if(phys&&T.k>2&&!close){
       ctx.fillStyle='#b9d8f0';ctx.lineWidth=.6/T.k;ctx.fill(phys.lakes);ctx.stroke(phys.lakes);
       ctx.lineWidth=(T.k>6?1.2:.7)/T.k;ctx.stroke(phys.rivers);
     }
-    ctx.lineWidth=.6/T.k;ctx.stroke(land);
+    if(!close){ctx.lineWidth=.6/T.k;ctx.stroke(land)}
     ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=tint('--shade');ctx.fillRect(0,0,W,H);
   }
   ctx.setTransform(r,0,0,r,0,0);
@@ -180,6 +255,7 @@ function setView(v){
   view=v==='physical'?v:'political';
   for(const n of ['political','physical'])$('v-'+n).setAttribute('aria-pressed',n===view);
   try{localStorage.setItem('rock-map-view',view)}catch{}
+  credit();
   if(view==='physical')wait??=fetch('data/physical.json').then(r=>r.json()).then(d=>{
     phys={lakes:shape(d.lakes),rivers:shape(d.rivers),labels:d.labels.map(([name,x,y,w,rank,sea])=>({name,x,y,w,sea}))};draw();
   }).catch(e=>{wait=null;console.error(e)});
@@ -261,13 +337,13 @@ function pick(id,fly){
   render();
   if(!r)return;
   const li=ul.querySelector(`[data-id="${id}"]`);li?.scrollIntoView({block:'nearest'});
-  if(fly){li?.querySelector('.row').focus({preventScroll:true});const k=Math.max(T.k,8);go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
+  if(fly){li?.querySelector('.row').focus({preventScroll:true});const k=Math.max(T.k,view==='physical'&&dem?60:8);go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
 }
 function size(){
   const w=map.clientWidth,h=map.clientHeight;if(!w||!h)return;
   const c=W?[(W/2-T.x)/T.k,(H/2-T.y)/T.k]:null;
   W=w;H=h;const r=devicePixelRatio||1;canvas.width=w*r;canvas.height=h*r;
-  zoom.extent([[0,0],[W,H]]).scaleExtent([W/S*.95,400]).translateExtent([[0,proj([11,84])[1]],[S,proj([11,-72])[1]]]);
+  zoom.extent([[0,0],[W,H]]).scaleExtent([W/S*.95,2000]).translateExtent([[0,proj([11,84])[1]],[S,proj([11,-72])[1]]]);
   if(c)stage.call(zoom.transform,d3.zoomIdentity.translate(W/2-T.k*c[0],H/2-T.k*c[1]).scale(T.k));
 }
 
