@@ -4,20 +4,18 @@ An interactive web map of where each rock in the collection comes from. It is a 
 
 ## Add rocks
 
-1. Put your list in `private/my_rocks.csv`. Git ignores that folder, so exact coordinates stay off GitHub.
-2. Run `python3 add_rocks.py private/my_rocks.csv`.
-3. Commit the updated `rocks.csv`.
+Add a row to `rocks.csv` and commit it.
 
 ```csv
-name,type,place,lat,lon,precision,acquired,notes,photo
-Vesicular basalt,igneous,"Example Quarry, FL",29.0000,-82.0000,site,Collected 2025,Olivine visible,photos/basalt.jpg
+name,type,place,lat,lon,radius_m,acquired,notes,photo,sample
+Vesicular basalt,igneous,"Example Quarry, FL",29.0000,-82.0000,500,Collected 2025,Olivine visible,photos/basalt.jpg,
 ```
 
 - `type`: igneous, sedimentary, metamorphic, mineral, fossil or other; leave blank if not identified yet (shows as Unsorted)
-- `precision`: `site` for exact coordinates, which are shifted 250–750 m in a random direction to allow for inaccuracy in the recorded spot; `area` for a town or region center, which is kept as given and drawn as a ring
+- `lat`, `lon`: your best estimate, in decimal degrees. The pin goes exactly there.
+- `radius_m`: how far off that could be, in meters. The map draws a circle this size around the pin. Blank means 500.
 - `photo`: optional, a file in `photos/`
-
-Coordinates typed straight into `rocks.csv` are published as they are, without the shift.
+- `sample`: leave blank
 
 ## View it locally
 

@@ -46,7 +46,6 @@ h1{font-size:24px;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:0
 canvas{position:absolute;inset:0;width:100%;height:100%}
 .pin{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;display:grid;place-items:center}
 .pin i{width:16px;height:16px;border-radius:50%;background:var(--c);border:2.5px solid var(--bg);box-shadow:0 1px 4px #0006;font:700 13px/1 "Schibsted Grotesk",sans-serif;display:grid;place-items:center;transition:width .15s,height .15s}
-.pin.area i{background:var(--bg);border:4px solid var(--c)}
 .pin.many i{width:32px;height:32px;background:var(--hi);color:var(--on);border:2px solid var(--bg)}
 .pin.on{z-index:2}.pin.on i{width:24px;height:24px;outline:4px solid var(--hi);outline-offset:1px}
 #view{position:absolute;left:12px;top:12px;z-index:3;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;cursor:default}
@@ -84,6 +83,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 li.on{background:var(--wash)}li.on .row b{font-weight:700}
 .more{padding:0 16px 14px 38px;font-size:15px}.more p{margin:0 0 6px}.more .d{color:var(--dim);font-size:14px}
 .more img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:10px}
+.more .area{height:44px;padding:0 14px;margin:4px 14px 0 0;border:0;border-radius:22px;background:var(--hi);color:var(--on);font-size:14px;font-weight:500}
 .more a{color:inherit;text-decoration-color:var(--hi);text-decoration-thickness:2px;display:inline-block;padding:10px 0;text-underline-offset:3px}
 #note{padding:12px 16px;margin:0;font-size:14px;color:var(--dim)}
 #here{background:var(--wash);display:flex;justify-content:space-between;align-items:center;padding:4px 16px;border-bottom:1px solid var(--line);font-size:14px}
@@ -168,7 +168,7 @@ function shadeTile(img,z,y){
   }
   g.putImageData(d,0,0);return c;
 }
-const level=r=>Math.max(2,Math.min(13,Math.round(Math.log2(T.k*S*r/256)+.2)));
+const level=r=>Math.max(2,Math.min(14,Math.round(Math.log2(T.k*S*r/256)+.2)));
 function inView(z){
   const n=2**z,w=S/n,out=[],mx=(W/2-T.x)/T.k/w,my=(H/2-T.y)/T.k/w;
   const x0=Math.floor((-T.x/T.k+TURN)/w),x1=Math.floor(((W-T.x)/T.k+TURN)/w);
@@ -213,6 +213,20 @@ function credit(){
   a.href=dem?'https://github.com/tilezen/joerd/blob/master/docs/attribution.md':'https://jaganeshhr.github.io/rocks/';
 }
 
+// Accuracy circles: true ground size, so they show only once they are bigger than the pin.
+const units=o=>o.radius*S/(40075017*Math.cos(o.lat*Math.PI/180));
+const dist=m=>m<1000?`${m} m`:`${+(m/1000).toFixed(1)} km`;
+function circles(r,tint){
+  const seen=new Set();ctx.setTransform(r,0,0,r,0,0);
+  for(const o of shown(true).sort((a,b)=>(b.id===sel)-(a.id===sel))){
+    const R=units(o)*T.k,id=[o.lat,o.lon,o.radius].join();if(R<14||seen.has(id))continue;
+    seen.add(id);ctx.beginPath();ctx.arc(T.applyX(o.x),T.applyY(o.y),R,0,2*Math.PI);
+    ctx.globalAlpha=o.id===sel?.24:.14;ctx.fillStyle=tint(`--${o.type}`);ctx.fill();
+    ctx.globalAlpha=1;ctx.lineWidth=4;ctx.strokeStyle=tint('--bg');ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle=tint(`--${o.type}`);ctx.stroke();
+  }
+}
+
 function draw(){
   if(!land)return;
   const r=devicePixelRatio||1,flat=view==='political';
@@ -235,6 +249,7 @@ function draw(){
     if(!close){ctx.lineWidth=.6/T.k;ctx.stroke(land)}
     ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=tint('--shade');ctx.fillRect(0,0,W,H);
   }
+  circles(r,tint);
   ctx.setTransform(r,0,0,r,0,0);
   const ink=tint('--dim'),onLand=tint('--ink'),onSea=tint('--water'),halo=tint('--halo');
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -279,7 +294,7 @@ function pins(){
   }
   d3.select('#pins').selectAll('button').data(groups,g=>g.rocks.map(r=>r.id).join())
     .join(e=>{const b=e.append('button');b.append('i');return b})
-    .attr('class',g=>'pin'+(g.rocks.length>1?' many':g.rocks[0].precision==='area'?' area':'')+(g.on?' on':''))
+    .attr('class',g=>'pin'+(g.rocks.length>1?' many':'')+(g.on?' on':''))
     .attr('aria-label',g=>g.rocks.length>1?`${g.rocks.length} rocks here`:`${g.rocks[0].name}, ${g.rocks[0].place}`)
     .attr('title',g=>g.rocks.length>1?null:g.rocks[0].name)
     .style('--c',g=>`var(--${g.rocks[0].type})`)
@@ -309,16 +324,17 @@ function render(){
       if(/^(photos\/|https:\/\/)/.test(r.photo)){const i=el('img');i.src=r.photo;i.alt=r.name;i.onerror=()=>i.remove();m.append(i)}
       if(r.notes)m.append(el('p','',r.notes));
       m.append(el('p','d',[cap(r.type),r.acquired].filter(Boolean).join(', ')));
-      m.append(el('p','d',r.precision==='area'?'Pin marks the general area only.':'Location is approximate, to about 500 m.'));
+      m.append(el('p','d',`Likely within ${dist(r.radius)} of the pin.`));
+      const z=el('button','area','Show area');z.onclick=()=>{setView('physical');area(r)}; // the political map is blank this close
       const a=el('a','','Open in OpenStreetMap');a.target='_blank';a.rel='noopener';
-      a.href=`https://www.openstreetmap.org/#map=${r.precision==='area'?10:13}/${r.lat}/${r.lon}`;
-      m.append(a);li.append(m);
+      a.href=`https://www.openstreetmap.org/#map=${Math.round(24-Math.log2(r.radius))}/${r.lat}/${r.lon}`;
+      m.append(z,a);li.append(m);
     }
     return li;
   }));
   $('note').textContent=!rs.length?(rocks.length?'No rocks match. Try another search or type.':'No rocks yet. Add rows to rocks.csv.')
     :rocks.some(r=>r.sample)?'Sample rocks, shown until the real collection is added.':'';
-  pins();
+  draw();pins();
 }
 
 const zoom=d3.zoom().on('zoom',e=>{T=e.transform;draw();pins()});
@@ -339,11 +355,12 @@ function pick(id,fly){
   const li=ul.querySelector(`[data-id="${id}"]`);li?.scrollIntoView({block:'nearest'});
   if(fly){li?.querySelector('.row').focus({preventScroll:true});const k=Math.max(T.k,view==='physical'&&dem?60:8);go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
 }
+function area(r){const k=Math.min(zoom.scaleExtent()[1],Math.min(W,H)*.34/units(r));go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
 function size(){
   const w=map.clientWidth,h=map.clientHeight;if(!w||!h)return;
   const c=W?[(W/2-T.x)/T.k,(H/2-T.y)/T.k]:null;
   W=w;H=h;const r=devicePixelRatio||1;canvas.width=w*r;canvas.height=h*r;
-  zoom.extent([[0,0],[W,H]]).scaleExtent([W/S*.95,2000]).translateExtent([[0,proj([11,84])[1]],[S,proj([11,-72])[1]]]);
+  zoom.extent([[0,0],[W,H]]).scaleExtent([W/S*.95,4000]).translateExtent([[0,proj([11,84])[1]],[S,proj([11,-72])[1]]]);
   if(c)stage.call(zoom.transform,d3.zoomIdentity.translate(W/2-T.k*c[0],H/2-T.k*c[1]).scale(T.k));
 }
 
@@ -368,7 +385,7 @@ async function start(saved){
       const lat=parseFloat(r.lat),lon=parseFloat(r.lon),t=(r.type||'').trim().toLowerCase();
       if(!r.name||!isFinite(lat)||!isFinite(lon))return null;
       const [x,y]=proj([lon,lat]);
-      return {id:'r'+i,name:r.name,place:r.place||'',type:TYPES.includes(t)?t:t?'other':'unsorted',lat,lon,x,y,precision:r.precision==='site'?'site':'area',acquired:r.acquired||'',notes:r.notes||'',photo:r.photo||'',sample:r.sample==='yes'};
+      return {id:'r'+i,name:r.name,place:r.place||'',type:TYPES.includes(t)?t:t?'other':'unsorted',lat,lon,x,y,radius:+r.radius_m>0?+r.radius_m:500,acquired:r.acquired||'',notes:r.notes||'',photo:r.photo||'',sample:r.sample==='yes'};
     }).filter(Boolean);
     const have=TYPES.filter(t=>rocks.some(r=>r.type===t));
     $('types').replaceChildren(...['',...have].map(t=>{
