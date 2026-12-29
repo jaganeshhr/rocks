@@ -309,7 +309,7 @@ function render(){
       if(/^(photos\/|https:\/\/)/.test(r.photo)){const i=el('img');i.src=r.photo;i.alt=r.name;i.onerror=()=>i.remove();m.append(i)}
       if(r.notes)m.append(el('p','',r.notes));
       m.append(el('p','d',[cap(r.type),r.acquired].filter(Boolean).join(', ')));
-      m.append(el('p','d',r.precision==='area'?'Pin marks the general area only.':'Pin is shifted by about 500 m.'));
+      m.append(el('p','d',r.precision==='area'?'Pin marks the general area only.':'Location is approximate, to about 500 m.'));
       const a=el('a','','Open in OpenStreetMap');a.target='_blank';a.rel='noopener';
       a.href=`https://www.openstreetmap.org/#map=${r.precision==='area'?10:13}/${r.lat}/${r.lon}`;
       m.append(a);li.append(m);

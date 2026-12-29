@@ -14,10 +14,10 @@ Vesicular basalt,igneous,"Example Quarry, FL",29.0000,-82.0000,site,Collected 20
 ```
 
 - `type`: igneous, sedimentary, metamorphic, mineral, fossil or other; leave blank if not identified yet (shows as Unsorted)
-- `precision`: `site` for exact coordinates, which are shifted 250–750 m in a random direction; `area` for a town or region center, which is kept as given and drawn as a ring
+- `precision`: `site` for exact coordinates, which are shifted 250–750 m in a random direction to allow for inaccuracy in the recorded spot; `area` for a town or region center, which is kept as given and drawn as a ring
 - `photo`: optional, a file in `photos/`
 
-Do not type exact coordinates straight into `rocks.csv`. That file is published as it is, and Git keeps old versions.
+Coordinates typed straight into `rocks.csv` are published as they are, without the shift.
 
 ## View it locally
 
