@@ -105,7 +105,7 @@ async function showGlobe(){
         .pointLat(d=>d.lat)
         .pointLng(d=>d.lon)
         .pointColor(d=>d.isCluster?'#f0b45c':typeColor(d.type))
-        .pointRadius(d=>d.isCluster?Math.min(3.1,1.7+Math.log2(d.count)*.38):1.7)
+        .pointRadius(d=>d.isCluster?Math.min(.3875,.2125+Math.log2(d.count)*.0475):.2125)
         .pointAltitude(d=>d.isCluster ? .055 : .035)
         .pointResolution(20)
         .pointLabel(d=>d.isCluster
