@@ -1,28 +1,36 @@
-/* Rocks atlas features */
-#atlas-tools{position:absolute;top:12px;right:12px;z-index:5;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:min(520px,calc(100% - 24px))}
-#atlas-tools button,.atlas-action{border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:9px 12px;font:500 13px/1.2 "Schibsted Grotesk",system-ui,sans-serif;box-shadow:0 2px 12px #0002}
-#atlas-tools button[aria-pressed=true]{background:var(--hi);color:var(--on);border-color:var(--hi)}
-#atlas-tools button:disabled{opacity:.45;cursor:not-allowed}
-.atlas-modal{position:fixed;inset:0;z-index:30;background:#080b10b8;display:grid;place-items:center;padding:18px}
+/* Rocks atlas additions — use the original page's design tokens and control language. */
+#atlas-tools{position:absolute;top:12px;right:12px;z-index:5;display:flex;align-items:center;gap:0;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 4px #0002}
+#atlas-tools::-webkit-scrollbar{display:none}
+#atlas-tools button{flex:none;min-height:44px;padding:0 13px;border:0;border-radius:0;background:transparent;color:var(--ink);font:500 13px/1.2 "Schibsted Grotesk",system-ui,sans-serif;white-space:nowrap}
+#atlas-tools button+button{border-left:1px solid var(--line)}
+#atlas-tools button[aria-pressed=true]{background:var(--wash);color:var(--ink)}
+#atlas-tools button:focus-visible,.globe-close:focus-visible{outline:2px solid var(--hi);outline-offset:-3px}
+.atlas-modal{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--ink) 35%,transparent);display:grid;place-items:center;padding:18px}
 .atlas-modal[hidden]{display:none}
-.atlas-sheet{width:min(980px,100%);max-height:min(92vh,900px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 22px 80px #0006}
-.atlas-head{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
-.atlas-head h2{margin:0;font-size:21px}.atlas-close{border:1px solid var(--line);background:none;color:inherit;border-radius:9px;padding:8px 12px}
-.atlas-body{padding:20px}.atlas-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:22px}
-.atlas-hero{min-height:270px;border-radius:13px;background:radial-gradient(ellipse at 40% 35%,#8d9b85,#3b4541 52%,#171c1c);display:grid;place-items:center;overflow:hidden}
+.atlas-sheet{width:min(900px,100%);max-height:min(92vh,900px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px #0003}
+.atlas-head{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--line)}
+.atlas-head h2{margin:0;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.atlas-close{min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif}
+.atlas-body{padding:18px}.atlas-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:20px}
+.atlas-hero{min-height:270px;border-radius:10px;background:var(--wash);display:grid;place-items:center;overflow:hidden}
 .atlas-hero canvas{position:relative;width:100%;height:300px;inset:auto}
-.atlas-body h3{margin:0 0 8px;font-size:15px}.atlas-muted{color:var(--dim);font-size:13px}.atlas-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
-.atlas-fact{padding:11px;background:var(--wash);border-radius:9px}.atlas-fact b{display:block;font-size:12px;color:var(--dim);font-weight:500}.atlas-fact span{font-size:14px}
+.atlas-body h3{margin:0 0 8px;font-size:15px;font-weight:700}.atlas-muted{color:var(--dim);font-size:13px}
+.atlas-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.atlas-fact{padding:11px;background:var(--wash);border:1px solid var(--line);border-radius:9px}
+.atlas-fact b{display:block;font-size:12px;color:var(--dim);font-weight:500}.atlas-fact span{font-size:14px}
 .atlas-body p{line-height:1.55}.atlas-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
-.atlas-buttons button{border:1px solid var(--line);background:var(--wash);color:var(--ink);padding:9px 12px;border-radius:9px}
-#atlas-globe{position:absolute;inset:0;z-index:8;background:#07111c;display:none}
+.atlas-buttons button{min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:22px;background:var(--wash);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif}
+#atlas-globe{position:absolute;inset:0;z-index:8;background:#10151b;display:none;overflow:hidden}
 #atlas-globe.active{display:block}
-#atlas-globe canvas{position:absolute;inset:0}
-#atlas-globe .globe-label{position:absolute;top:14px;left:14px;color:#fff;z-index:2;pointer-events:none;text-shadow:0 1px 5px #000}
-#atlas-globe .globe-close{position:absolute;top:12px;right:12px;z-index:3}
-#atlas-globe .globe-key{position:absolute;bottom:14px;left:14px;z-index:3;color:#e8eef4;background:#0c1724c9;padding:10px 12px;border-radius:9px;font-size:12px}
+#atlas-globe canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#atlas-globe .globe-label{position:absolute;top:14px;left:14px;z-index:3;display:grid;gap:3px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 13px;pointer-events:none;box-shadow:0 1px 4px #0002}
+#atlas-globe .globe-label strong{font-size:13px;letter-spacing:.02em}
+#atlas-globe .globe-label span{font-size:12px;color:var(--dim)}
+#atlas-globe .globe-actions{position:absolute;top:12px;right:12px;z-index:4}
+#atlas-globe .globe-close{min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif;box-shadow:0 1px 4px #0003;cursor:pointer}
+#atlas-globe .globe-key{position:absolute;bottom:12px;left:12px;z-index:3;max-width:min(420px,calc(100% - 24px));padding:8px 11px;border:1px solid #ffffff35;border-radius:9px;background:#10151bd9;color:#f1f1ef;font-size:12px;pointer-events:none}
 .atlas-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.atlas-compare article{border:1px solid var(--line);border-radius:12px;padding:14px}
-.atlas-compare select{max-width:100%;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--sea);color:var(--ink)}
-.atlas-status{padding:12px;border-radius:9px;background:var(--wash);font-size:13px;color:var(--dim)}
-@media(max-width:700px){.atlas-grid{grid-template-columns:1fr}.atlas-hero{min-height:220px}.atlas-compare{grid-template-columns:1fr}#atlas-tools{left:10px;right:10px;top:8px;justify-content:flex-end}#atlas-tools button{padding:8px 10px}.atlas-body{padding:14px}}
+.atlas-compare article{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.atlas-compare select{max-width:100%;width:100%;min-height:42px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--sea);color:var(--ink);font:inherit}
+.atlas-status{padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--wash);font-size:13px;color:var(--dim)}
+@media(max-width:700px){#atlas-tools{left:10px;right:10px;top:8px;max-width:calc(100% - 20px)}#atlas-tools button{min-height:40px;padding:0 11px;font-size:12px}.atlas-grid{grid-template-columns:1fr}.atlas-hero{min-height:220px}.atlas-compare{grid-template-columns:1fr}.atlas-body{padding:14px}#atlas-globe .globe-label{top:8px;left:8px;max-width:58%}#atlas-globe .globe-actions{top:8px;right:8px}#atlas-globe .globe-close{min-height:40px;padding:0 11px}}
