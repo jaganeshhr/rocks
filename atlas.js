@@ -49,6 +49,18 @@ async function showGlobe(){
     globeCanvasHost=el('div');
     globeCanvasHost.id='atlas-globe-canvas';
     const actions=el('div','globe-actions');
+    const nav=el('nav','globe-nav');
+    nav.setAttribute('aria-label','Globe navigation');
+    const zoomIn=el('button','globe-nav-button','+');
+    zoomIn.type='button';zoomIn.setAttribute('aria-label','Zoom in');
+    zoomIn.addEventListener('click',()=>{if(globe){const v=globe.pointOfView();globe.pointOfView({...v,altitude:Math.max(.18,(v.altitude||2.35)*.72)},350)}});
+    const zoomOut=el('button','globe-nav-button','−');
+    zoomOut.type='button';zoomOut.setAttribute('aria-label','Zoom out');
+    zoomOut.addEventListener('click',()=>{if(globe){const v=globe.pointOfView();globe.pointOfView({...v,altitude:Math.min(5.5,(v.altitude||2.35)/.72)},350)}});
+    const home=el('button','globe-nav-button globe-home','⌂');
+    home.type='button';home.setAttribute('aria-label','Reset globe view');
+    home.addEventListener('click',()=>{if(globe)globe.pointOfView({lat:15,lng:0,altitude:2.35},650)});
+    nav.append(zoomIn,zoomOut,home);
     tect=el('button','globe-tectonic','Tectonic plates');
     tect.type='button';
     tect.setAttribute('role','checkbox');
@@ -61,7 +73,7 @@ async function showGlobe(){
     back.addEventListener('click',hideGlobe);
     actions.append(tect,back);
     const loading=el('div','globe-loading','Preparing 3D Earth…');
-    globeHost.append(globeCanvasHost,loading,actions);
+    globeHost.append(globeCanvasHost,loading,nav,actions);
     globeHost.dataset.loading='true';
     document.body.append(globeHost);
     if(typeof ResizeObserver!=='undefined'){
