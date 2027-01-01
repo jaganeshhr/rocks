@@ -261,7 +261,12 @@ function pins(){
     .style('--c',g=>`var(--${g.rocks[0].type})`)
     .style('transform',g=>`translate(${g.x}px,${g.y}px)`)
     .on('click',(e,g)=>{
-      if(g.rocks.length===1)return pick(g.rocks[0].id,false);
+      if(g.rocks.length===1){
+        const specimen=g.rocks[0];
+        pick(specimen.id,false);
+        window.RocksAtlas?.openExhibit?.(specimen);
+        return;
+      }
       const far=d3.max(g.rocks,r=>Math.hypot(r.x-g.rocks[0].x,r.y-g.rocks[0].y));
       if(far*zoom.scaleExtent()[1]<30){only=g.rocks.map(r=>r.id);sel=null;render()}else fit(g.rocks);
     })
@@ -374,6 +379,6 @@ hot?.snapshot?.(()=>({q:$('q').value,type}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
-  <script src="atlas.js?v=20270101d" defer></script>
+  <script src="atlas.js?v=20270101e" defer></script>
 </body>
 </html>
