@@ -48,8 +48,6 @@ async function showGlobe(){
     globeHost.setAttribute('aria-hidden','true');
     globeCanvasHost=el('div');
     globeCanvasHost.id='atlas-globe-canvas';
-    const label=el('div','globe-label');
-    label.append(el('strong','','ROCKS / EARTH VIEW'),el('span','','Drag to rotate · scroll to zoom · select a marker for its specimen'));
     const actions=el('div','globe-actions');
     tect=el('button','globe-tectonic','Tectonic plates');
     tect.type='button';
@@ -136,8 +134,6 @@ async function toggleTectonicBoundaries(){
     if(globe)globe.pathsData([]);
     tect.setAttribute('aria-pressed','false');
     tect.setAttribute('aria-checked','false');
-    const key=globeHost?.querySelector('.globe-key');
-    if(key)key.textContent='Collection localities · tectonic boundaries hidden';
     return;
   }
   tect.setAttribute('aria-pressed','true');
@@ -171,14 +167,10 @@ async function toggleTectonicBoundaries(){
       .pathStroke(.9)
       .pathResolution(2);
     tectonicVisible=true;
-    const key=globeHost.querySelector('.globe-key');
-    if(key)key.textContent='Tectonic plate boundaries · orange lines · collection localities shown as colored markers';
   }catch(e){
     tectonicVisible=false;
     tect.setAttribute('aria-pressed','false');
     tect.setAttribute('aria-checked','false');
-    const key=globeHost?.querySelector('.globe-key');
-    if(key)key.textContent='Tectonic boundaries unavailable: '+(e.message||'data could not be loaded')+'.';
     console.error('Tectonic boundaries:',e);
   }
 }
