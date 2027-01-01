@@ -6,7 +6,7 @@ const addTool=(label,fn)=>{const b=el('button','',label);b.type='button';b.oncli
 map.append(tools);
 const modal=el('div','atlas-modal');modal.hidden=true;modal.innerHTML='<section class="atlas-sheet" role="dialog" aria-modal="true" aria-labelledby="atlas-title"><header class="atlas-head"><h2 id="atlas-title">Specimen exhibit</h2><button class="atlas-close" type="button">Close</button></header><div class="atlas-body" id="atlas-content"></div></section>';document.body.append(modal);
 const close=()=>{modal.hidden=true;document.body.style.overflow=''};modal.querySelector('.atlas-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();hideGlobe()}});
-let specimens=[],tectonic=null,globeHost=null,globeCanvasHost=null,globe=null,tectonicVisible=false;
+let specimens=[],tectonic=null,globeHost=null,globeCanvasHost=null,globe=null,tectonicVisible=false,tect=null;
 const parseCSV=s=>{const rows=[];let row=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'&&q&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){row.push(v);v=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);if(row.some(Boolean))rows.push(row);row=[];v=''}else v+=c}row.push(v);if(row.some(Boolean))rows.push(row);const h=rows.shift();return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]||''])))};
 const typeColor=t=>({igneous:'#e05b4f',sedimentary:'#d6a43d',metamorphic:'#9b79d2',mineral:'#35b7a9',fossil:'#5796e8',other:'#92999d',unsorted:'#b8bdc0'}[t]||'#b8bdc0');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,7 +20,6 @@ const actions=el('div','atlas-buttons');const osm=el('a','','Open location ↗')
 async function lookupGeology(s,target){try{const u='https://macrostrat.org/api/v2/geologic_units/map?lat='+encodeURIComponent(s.lat)+'&lng='+encodeURIComponent(s.lon);const r=await fetch(u);if(!r.ok)throw Error(r.status);const j=await r.json(),d=j.success?.data?.[0]||j.data?.[0];if(!d){target.textContent='Macrostrat did not return a mapped unit at this coordinate. Treat the specimen identification as provisional.';return}const unit=d.name||d.unit_name||'Mapped geological unit',age=d.t_age!=null&&d.b_age!=null?d.t_age+'–'+d.b_age+' Ma':d.age||'Age not reported',lith=d.lith||d.lithology||'Lithology not reported';target.textContent='Nearby mapped geology: '+unit+'. Lithology: '+lith+'. Approximate age: '+age+'. Regional map context, not a laboratory identification of this specimen.'}catch(e){target.textContent='Geological lookup unavailable right now. The exhibit remains usable; location and rock notes are the collection record.'}}
 async function drawPebble(host,s){const canvas=el('canvas');canvas.width=700;canvas.height=420;host.append(canvas);const note=el('p','atlas-muted','Loading interactive 3D specimen study…');host.append(note);try{if(!window.THREE){await new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';tag.onload=resolve;tag.onerror=reject;document.head.append(tag)})}const THREE=window.THREE;if(!THREE)throw Error('Three.js unavailable');note.remove();const scene=new THREE.Scene();scene.background=new THREE.Color('#39433f');const camera=new THREE.PerspectiveCamera(34,700/420,.1,100);camera.position.set(0,0,4.1);const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(700,420,false);renderer.outputColorSpace=THREE.SRGBColorSpace;scene.add(new THREE.HemisphereLight(0xe6f0ff,0x28221b,2.1));const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(-3,4,5);scene.add(key);const fill=new THREE.DirectionalLight(0x8bb6c9,1.2);fill.position.set(3,-2,-3);scene.add(fill);const seed=[...s.name].reduce((a,c)=>a+c.charCodeAt(0),0),geo=new THREE.IcosahedronGeometry(1,5),pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),noise=Math.sin(x*8+seed)*Math.cos(y*7+seed*.3)*Math.sin(z*9+seed*.1);const r=1+noise*.075+Math.sin(x*17+y*11+seed)*.018;pos.setXYZ(i,x*r*1.12,y*r*.78,z*r*.92)}geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({color:typeColor(s.type),roughness:.88,metalness:.04,flatShading:false});const rock=new THREE.Mesh(geo,mat);scene.add(rock);const floor=new THREE.Mesh(new THREE.CircleGeometry(2,64),new THREE.MeshBasicMaterial({color:'#39433f'}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.18;scene.add(floor);let down=false,lastX=0,lastY=0;canvas.style.cursor='grab';canvas.onpointerdown=e=>{down=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'};canvas.onpointermove=e=>{if(down){rock.rotation.y+=(e.clientX-lastX)*.012;rock.rotation.x+=(e.clientY-lastY)*.012;lastX=e.clientX;lastY=e.clientY}};canvas.onpointerup=()=>{down=false;canvas.style.cursor='grab'};canvas.onpointercancel=()=>{down=false};let alive=true;const animate=()=>{if(!alive||!canvas.isConnected||modal.hidden){alive=false;renderer.dispose();geo.dispose();mat.dispose();return}if(!down)rock.rotation.y+=.0025;renderer.render(scene,camera);requestAnimationFrame(animate)};animate();}catch(e){note.textContent='Interactive 3D preview could not start in this browser. The specimen record remains available.';console.error(e)}}
 function showSpecimenBrowser(){modal.hidden=false;document.body.style.overflow='hidden';$('#atlas-title').textContent='Collection catalogue';const c=$('#atlas-content');c.replaceChildren();const intro=el('p','atlas-muted',specimens.length+' specimens · Select a record to open its exhibit.');const search=el('input');search.type='search';search.placeholder='Find a specimen or locality';search.setAttribute('aria-label','Search specimens');search.style.cssText='width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--sea);color:var(--ink);margin:8px 0 14px';const list=el('div','');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px';const paint=()=>{const q=search.value.toLowerCase();list.replaceChildren(...specimens.filter(x=>(x.name+' '+x.place+' '+x.type).toLowerCase().includes(q)).map(x=>{const b=el('button','atlas-fact');b.type='button';b.style.cssText='text-align:left;border:1px solid var(--line);color:var(--ink);cursor:pointer';b.append(el('b','',x.name),el('span','',x.place+' · '+x.type));b.onclick=()=>openExhibit(x);return b}))};search.oninput=paint;c.append(intro,search,list);paint()}
-async function showGeologyLayer(){modal.hidden=false;document.body.style.overflow='hidden';$('#atlas-title').textContent='Geological map layer · collection localities';const c=$('#atlas-content');c.replaceChildren(el('p','atlas-muted','Regional geological units from Macrostrat at each collection coordinate. These are map-context lookups, not specimen identifications. Data: Macrostrat, CC BY 4.0.'));const status=el('p','atlas-status','Loading mapped geological units…');c.append(status);const table=el('div','');table.style.cssText='display:grid;gap:8px;margin-top:12px';c.append(table);let done=0;for(const s of specimens){const row=el('article','atlas-fact');row.append(el('b','',s.name+' · '+s.place),el('span','','Looking up…'));table.append(row);try{const r=await fetch('https://macrostrat.org/api/v2/geologic_units/map?lat='+encodeURIComponent(s.lat)+'&lng='+encodeURIComponent(s.lon));if(!r.ok)throw Error(r.status);const j=await r.json(),d=j.success?.data?.[0]||j.data?.[0];row.lastElementChild.textContent=d?[(d.name||d.unit_name||'Mapped unit'),(d.lith||d.lithology||'Lithology unavailable'),(d.t_age!=null&&d.b_age!=null?d.t_age+'–'+d.b_age+' Ma':'Age unavailable')].join(' · '):'No mapped unit returned';}catch(e){row.lastElementChild.textContent='Lookup unavailable';}done++;status.textContent=done+' of '+specimens.length+' locality lookups complete.'}}
 function hideGlobe(){
   if(!globeHost)return;
   globeHost.classList.remove('active');
@@ -52,10 +51,17 @@ async function showGlobe(){
     const label=el('div','globe-label');
     label.append(el('strong','','ROCKS / EARTH VIEW'),el('span','','Drag to rotate · scroll to zoom · select a marker for its specimen'));
     const actions=el('div','globe-actions');
+    tect=el('button','globe-tectonic','Tectonic plates');
+    tect.type='button';
+    tect.setAttribute('role','checkbox');
+    tect.setAttribute('aria-checked','false');
+    tect.setAttribute('aria-pressed','false');
+    tect.setAttribute('aria-checked','false');
+    tect.addEventListener('click',toggleTectonicBoundaries);
     const back=el('button','globe-close','Return to map');
     back.type='button';
     back.addEventListener('click',hideGlobe);
-    actions.append(back);
+    actions.append(tect,back);
     const key=el('div','globe-key','Collection localities · marker colors follow the collection classifications');
     globeHost.append(globeCanvasHost,label,actions,key);
     document.body.append(globeHost);
@@ -129,14 +135,15 @@ async function toggleTectonicBoundaries(){
     tectonicVisible=false;
     if(globe)globe.pathsData([]);
     tect.setAttribute('aria-pressed','false');
+    tect.setAttribute('aria-checked','false');
     const key=globeHost?.querySelector('.globe-key');
     if(key)key.textContent='Collection localities · tectonic boundaries hidden';
     return;
   }
   tect.setAttribute('aria-pressed','true');
+  tect.setAttribute('aria-checked','true');
   try{
-    await showGlobe();
-    if(!globe)throw Error('Globe renderer did not initialize');
+    if(!globe||!globeHost?.classList.contains('active'))throw Error('Open the globe before enabling tectonic plates');
     if(!tectonic){
       const r=await fetch('https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_boundaries.json');
       if(!r.ok)throw Error('Boundary dataset HTTP '+r.status);
@@ -176,9 +183,6 @@ async function toggleTectonicBoundaries(){
 }
 addTool('Specimens',showSpecimenBrowser);
 const globeButton=addTool('3D Earth',showGlobe);globeButton.dataset.globe='true';globeButton.setAttribute('aria-pressed','false');
-const geology=addTool('Geology layer',showGeologyLayer);
-geology.title='View mapped geological units and ages at collection localities';
-const tect=addTool('Tectonic boundaries',toggleTectonicBoundaries);
 load().then(()=>{if(!specimens.length){tools.title='Atlas tools; specimen data is unavailable';tools.querySelectorAll('button').forEach(b=>b.disabled=true);return}});
 window.RocksAtlas={openExhibit,showGlobe,hideGlobe};
 })();
