@@ -106,7 +106,7 @@ async function showGlobe(){
         .pointLng(d=>d.lon)
         .pointColor(d=>d.isCluster?'#f0b45c':typeColor(d.type))
         .pointRadius(d=>d.isCluster?Math.min(3.1,1.7+Math.log2(d.count)*.38):1.7)
-        .pointAltitude(d=>d.isCluster?.055:.035)
+        .pointAltitude(d=>d.isCluster ? .055 : .035)
         .pointResolution(20)
         .pointLabel(d=>d.isCluster
           ?'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+d.count+' specimens</b><br>Click to zoom in</div>'
