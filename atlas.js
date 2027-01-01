@@ -167,7 +167,7 @@ async function toggleTectonicBoundaries(){
 addTool('Specimens',showSpecimenBrowser);
 const globeButton=addTool('3D Earth',showGlobe);globeButton.dataset.globe='true';globeButton.setAttribute('aria-pressed','false');
 const geology=addTool('Geology layer',showGeologyLayer);
-geology.title='Compare mapped geological units and ages at collection localities';
+geology.title='View mapped geological units and ages at collection localities';
 const tect=addTool('Tectonic boundaries',toggleTectonicBoundaries);
 load().then(()=>{if(!specimens.length){tools.title='Atlas tools; specimen data is unavailable';tools.querySelectorAll('button').forEach(b=>b.disabled=true);return}});
 window.RocksAtlas={openExhibit,showGlobe,hideGlobe};
