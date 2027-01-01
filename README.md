@@ -37,14 +37,16 @@ Relief, rivers, lakes and region names: Natural Earth (public domain).
 
 Coastlines: Natural Earth, through `world-atlas`. Map code: D3.
 
-## Geological atlas features
+Tectonic plate boundaries: Bird (2003), [PB2002](https://github.com/fraxen/tectonicplates), by Hugo Ahlenius and Peter Bird, under the Open Data Commons Attribution License. Globe: globe.gl. Mapped geology: [Macrostrat](https://macrostrat.org/).
 
-The page also includes an interactive atlas layer:
+## 2D and 3D
 
-- **Specimen exhibits** open a focused record with the collection notes, coordinates, location uncertainty, available photo, and a regional geological-context lookup from [Macrostrat](https://macrostrat.org/). Macrostrat results describe mapped geology at the pin; they are not laboratory identifications of the specimen.
-- **3D specimen study** provides an illustrative, rotatable procedural rock model when no specimen photograph is available. It is not a scan or a measured reconstruction. Add a real photo in the `photo` CSV column to show that instead.
-- **3D Earth** plots the collection localities on a rotatable globe.
-- **Geology layer** looks up mapped geological units and approximate ages for collection localities.
-- **Tectonic boundaries** adds global plate-boundary traces to the 3D Earth view.
+The toolbar on the map works the same in both views:
 
-These additions remain static-site features: no server or build step is required. Globe rendering and external geological lookups require an internet connection and may be unavailable if a third-party service is down or blocks the request. The existing relief map and collection list remain available independently.
+- **Specimens** opens the catalogue. Each rock's exhibit shows its notes, coordinates, accuracy and photo, plus the mapped geology at the pin from Macrostrat. That describes the area, not the specimen. Rocks without a photo get an illustrative 3D model, not a scan.
+- **Plates** draws tectonic plate boundaries.
+- **2D** and **3D** switch between the flat map and the globe, and keep your place, selection, search and filters.
+
+`index.html` owns the rocks, filters, pins, accuracy circles, terrain tiles, zoom buttons and credit. It shares them as `window.RocksMap`. The globe in `atlas.js` is a second backdrop for the same pins: it supplies the same functions as `RocksMap.flat` (`place`, `reach`, `ring`, `fit`, `home`, `fly`, `area`, `zoomBy`, `size`). Add a feature there once and both views get it.
+
+Region names, rivers and coastlines are drawn on the flat map only.

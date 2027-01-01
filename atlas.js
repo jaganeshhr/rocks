@@ -1,255 +1,282 @@
+// Atlas: toolbar, 3D globe and specimen exhibits.
+// Rocks, filters, pins, circles, zoom buttons and wording all come from window.RocksMap in index.html.
+// The globe is only a second backdrop: it answers the same questions as RocksMap.flat (place, fit, area...).
 (()=>{'use strict';
-const map=document.getElementById('map'); if(!map)return;
-const $=s=>document.querySelector(s), el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
-const tools=el('nav');tools.id='atlas-tools';tools.setAttribute('aria-label','Atlas tools');
-const addTool=(label,fn)=>{const b=el('button','',label);b.type='button';b.onclick=fn;tools.append(b);return b};
-map.append(tools);
-const modal=el('div','atlas-modal');modal.hidden=true;modal.innerHTML='<section class="atlas-sheet" role="dialog" aria-modal="true" aria-labelledby="atlas-title"><header class="atlas-head"><h2 id="atlas-title">Specimen exhibit</h2><button class="atlas-close" type="button">Close</button></header><div class="atlas-body" id="atlas-content"></div></section>';document.body.append(modal);
-const close=()=>{modal.hidden=true;document.body.style.overflow=''};modal.querySelector('.atlas-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();hideGlobe()}});
-let specimens=[],tectonic=null,globeHost=null,globeCanvasHost=null,globe=null,tectonicVisible=false,tect=null;
-const parseCSV=s=>{const rows=[];let row=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'&&q&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){row.push(v);v=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);if(row.some(Boolean))rows.push(row);row=[];v=''}else v+=c}row.push(v);if(row.some(Boolean))rows.push(row);const h=rows.shift();return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]||''])))};
-const typeColor=t=>({igneous:'#e05b4f',sedimentary:'#d6a43d',metamorphic:'#9b79d2',mineral:'#35b7a9',fossil:'#5796e8',other:'#92999d',unsorted:'#b8bdc0'}[t]||'#b8bdc0');
-const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function load(){try{const r=await fetch('rocks.csv');if(!r.ok)throw Error('rocks.csv '+r.status);specimens=parseCSV(await r.text()).map((d,i)=>({...d,id:'r'+i,lat:+d.lat,lon:+d.lon,type:d.type||'unsorted'})).filter(d=>d.name&&Number.isFinite(d.lat)&&Number.isFinite(d.lon));}catch(e){console.error('Atlas data:',e)}}
-function openExhibit(s){modal.hidden=false;document.body.style.overflow='hidden';$('#atlas-title').textContent=s.name;const c=$('#atlas-content');c.replaceChildren();const grid=el('div','atlas-grid'),left=el('div'),right=el('div'),hero=el('div','atlas-hero');left.append(hero);
-if(s.photo&&(/^(photos\/|https:\/\/)/.test(s.photo))){const img=el('img');img.src=s.photo;img.alt=s.name;img.style.cssText='width:100%;max-height:300px;object-fit:contain;border-radius:12px';img.onerror=()=>{img.remove();drawPebble(hero,s)};hero.append(img)}else drawPebble(hero,s);
-const intro=el('p','',s.notes||'No field description has been added yet.');right.append(el('p','atlas-muted',s.place),el('h3','',s.name),intro);
-const facts=el('div','atlas-facts');[['Classification',s.type],['Coordinates',s.lat.toFixed(4)+'°, '+s.lon.toFixed(4)+'°'],['Location precision','± '+(s.radius_m||500)+' m'],['Collected',s.acquired||'Not recorded']].forEach(([k,v])=>{const f=el('div','atlas-fact');f.append(el('b','',k),el('span','',v));facts.append(f)});right.append(facts);
-const geo=el('div','atlas-status','Geological context: loading Macrostrat data…');right.append(geo);lookupGeology(s,geo);
-const actions=el('div','atlas-buttons');const osm=el('a','','Open location ↗');osm.href='https://www.openstreetmap.org/?mlat='+s.lat+'&mlon='+s.lon+'#map=12/'+s.lat+'/'+s.lon;osm.target='_blank';osm.rel='noopener';osm.style.color='inherit';actions.append(osm);right.append(actions);grid.append(left,right);c.append(grid)}
-async function lookupGeology(s,target){try{const u='https://macrostrat.org/api/v2/geologic_units/map?lat='+encodeURIComponent(s.lat)+'&lng='+encodeURIComponent(s.lon);const r=await fetch(u);if(!r.ok)throw Error(r.status);const j=await r.json(),d=j.success?.data?.[0]||j.data?.[0];if(!d){target.textContent='Macrostrat did not return a mapped unit at this coordinate. Treat the specimen identification as provisional.';return}const unit=d.name||d.unit_name||'Mapped geological unit',age=d.t_age!=null&&d.b_age!=null?d.t_age+'–'+d.b_age+' Ma':d.age||'Age not reported',lith=d.lith||d.lithology||'Lithology not reported';target.textContent='Nearby mapped geology: '+unit+'. Lithology: '+lith+'. Approximate age: '+age+'. Regional map context, not a laboratory identification of this specimen.'}catch(e){target.textContent='Geological lookup unavailable right now. The exhibit remains usable; location and rock notes are the collection record.'}}
-async function drawPebble(host,s){const canvas=el('canvas');canvas.width=700;canvas.height=420;host.append(canvas);const note=el('p','atlas-muted','Loading interactive 3D specimen study…');host.append(note);try{if(!window.THREE){await new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';tag.onload=resolve;tag.onerror=reject;document.head.append(tag)})}const THREE=window.THREE;if(!THREE)throw Error('Three.js unavailable');note.remove();const scene=new THREE.Scene();scene.background=new THREE.Color('#39433f');const camera=new THREE.PerspectiveCamera(34,700/420,.1,100);camera.position.set(0,0,4.1);const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(700,420,false);renderer.outputColorSpace=THREE.SRGBColorSpace;scene.add(new THREE.HemisphereLight(0xe6f0ff,0x28221b,2.1));const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(-3,4,5);scene.add(key);const fill=new THREE.DirectionalLight(0x8bb6c9,1.2);fill.position.set(3,-2,-3);scene.add(fill);const seed=[...s.name].reduce((a,c)=>a+c.charCodeAt(0),0),geo=new THREE.IcosahedronGeometry(1,5),pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),noise=Math.sin(x*8+seed)*Math.cos(y*7+seed*.3)*Math.sin(z*9+seed*.1);const r=1+noise*.075+Math.sin(x*17+y*11+seed)*.018;pos.setXYZ(i,x*r*1.12,y*r*.78,z*r*.92)}geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({color:typeColor(s.type),roughness:.88,metalness:.04,flatShading:false});const rock=new THREE.Mesh(geo,mat);scene.add(rock);const floor=new THREE.Mesh(new THREE.CircleGeometry(2,64),new THREE.MeshBasicMaterial({color:'#39433f'}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.18;scene.add(floor);let down=false,lastX=0,lastY=0;canvas.style.cursor='grab';canvas.onpointerdown=e=>{down=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'};canvas.onpointermove=e=>{if(down){rock.rotation.y+=(e.clientX-lastX)*.012;rock.rotation.x+=(e.clientY-lastY)*.012;lastX=e.clientX;lastY=e.clientY}};canvas.onpointerup=()=>{down=false;canvas.style.cursor='grab'};canvas.onpointercancel=()=>{down=false};let alive=true;const animate=()=>{if(!alive||!canvas.isConnected||modal.hidden){alive=false;renderer.dispose();geo.dispose();mat.dispose();return}if(!down)rock.rotation.y+=.0025;renderer.render(scene,camera);requestAnimationFrame(animate)};animate();}catch(e){note.textContent='Interactive 3D preview could not start in this browser. The specimen record remains available.';console.error(e)}}
-function showSpecimenBrowser(){modal.hidden=false;document.body.style.overflow='hidden';$('#atlas-title').textContent='Collection catalogue';const c=$('#atlas-content');c.replaceChildren();const intro=el('p','atlas-muted',specimens.length+' specimens · Select a record to open its exhibit.');const search=el('input');search.type='search';search.placeholder='Find a specimen or locality';search.setAttribute('aria-label','Search specimens');search.style.cssText='width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--sea);color:var(--ink);margin:8px 0 14px';const list=el('div','');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px';const paint=()=>{const q=search.value.toLowerCase();list.replaceChildren(...specimens.filter(x=>(x.name+' '+x.place+' '+x.type).toLowerCase().includes(q)).map(x=>{const b=el('button','atlas-fact');b.type='button';b.style.cssText='text-align:left;border:1px solid var(--line);color:var(--ink);cursor:pointer';b.append(el('b','',x.name),el('span','',x.place+' · '+x.type));b.onclick=()=>openExhibit(x);return b}))};search.oninput=paint;c.append(intro,search,list);paint()}
-function hideGlobe(){
-  if(!globeHost)return;
-  globeHost.classList.remove('active');
-  globeHost.setAttribute('aria-hidden','true');
-  const b=map.querySelector('#atlas-tools button[data-globe]');
-  if(b)b.setAttribute('aria-pressed','false');
-}
-let globeLoading=null,globeResize=null;
-function globeSize(){
-  if(!globeHost||!globeCanvasHost)return;
-  const r=map.getBoundingClientRect();
-  globeHost.style.left=r.left+'px';
-  globeHost.style.top=r.top+'px';
-  globeHost.style.width=r.width+'px';
-  globeHost.style.height=r.height+'px';
-  if(globe){
-    const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
-    globe.width(w).height(h);
-  }
-}
-async function showGlobe(){
-  if(!specimens.length)return;
-  if(!globeHost){
-    globeHost=el('div');
-    globeHost.id='atlas-globe';
-    globeHost.setAttribute('aria-hidden','true');
-    globeCanvasHost=el('div');
-    globeCanvasHost.id='atlas-globe-canvas';
-    const actions=el('div','globe-actions');
-    const nav=el('nav','globe-nav');
-    nav.setAttribute('aria-label','Globe navigation');
-    const zoomIn=el('button','globe-nav-button');
-    zoomIn.type='button';zoomIn.setAttribute('aria-label','Zoom in');
-    zoomIn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-    zoomIn.addEventListener('click',()=>{if(globe){const v=globe.pointOfView();globe.pointOfView({...v,altitude:Math.max(.18,(v.altitude||2.35)*.72)},350)}});
-    const zoomOut=el('button','globe-nav-button');
-    zoomOut.type='button';zoomOut.setAttribute('aria-label','Zoom out');
-    zoomOut.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>';
-    zoomOut.addEventListener('click',()=>{if(globe){const v=globe.pointOfView();globe.pointOfView({...v,altitude:Math.min(5.5,(v.altitude||2.35)/.72)},350)}});
-    const home=el('button','globe-nav-button');
-    home.type='button';home.setAttribute('aria-label','Home: reset globe view');home.title='Home';
-    home.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg>';
-    home.addEventListener('click',()=>{if(globe)globe.pointOfView({lat:15,lng:0,altitude:2.35},650)});
-    nav.append(zoomIn,zoomOut,home);
-    tect=el('button','globe-tectonic','Tectonic plates');
-    tect.type='button';
-    tect.setAttribute('role','checkbox');
-    tect.setAttribute('aria-checked','false');
-    tect.setAttribute('aria-pressed','false');
-    tect.setAttribute('aria-checked','false');
-    tect.addEventListener('click',toggleTectonicBoundaries);
-    const back=el('button','globe-close','Return to map');
-    back.type='button';
-    back.addEventListener('click',hideGlobe);
-    actions.append(tect,back);
-    const loading=el('div','globe-loading','Preparing 3D Earth…');
-    globeHost.append(globeCanvasHost,loading,nav,actions);
-    globeHost.dataset.loading='true';
-    document.body.append(globeHost);
-    if(typeof ResizeObserver!=='undefined'){
-      globeResize=new ResizeObserver(()=>{if(globeHost.classList.contains('active'))globeSize()});
-      globeResize.observe(map);
-    }else window.addEventListener('resize',globeSize);
-  }
-  globeHost.classList.add('active');
-  globeHost.setAttribute('aria-hidden','false');
-  const b=map.querySelector('#atlas-tools button[data-globe]');
-  if(b)b.setAttribute('aria-pressed','true');
-  globeSize();
-  if(globe){requestAnimationFrame(globeSize);return}
-  if(globeLoading){await globeLoading;globeSize();return}
-  const script=src=>new Promise((resolve,reject)=>{
-    if(window.Globe)return resolve();
-    const existing=document.querySelector('script[data-globe-library]');
-    if(existing){
-      existing.addEventListener('load',resolve,{once:true});
-      existing.addEventListener('error',reject,{once:true});
-      return;
-    }
-    const tag=document.createElement('script');
-    tag.src=src;tag.dataset.globeLibrary='true';
-    tag.onload=resolve;tag.onerror=reject;document.head.append(tag);
-  });
-  globeLoading=(async()=>{
-    try{
-      await script('https://unpkg.com/globe.gl');
-      if(!globeHost.classList.contains('active'))return;
-      globe=Globe()(globeCanvasHost)
-        .width(Math.max(1,globeCanvasHost.clientWidth))
-        .height(Math.max(1,globeCanvasHost.clientHeight))
-        .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
-        .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
-        .backgroundColor('#10151b')
-        .showAtmosphere(true)
-        .atmosphereColor('#8da8c6')
-        .atmosphereAltitude(.16)
-        .pointsData(specimens)
-        .pointLat(d=>d.lat)
-        .pointLng(d=>d.lon)
-        .pointColor(d=>d.isCluster?'#f0b45c':typeColor(d.type))
-        .pointRadius(d=>d.isCluster?Math.min(.3875,.2125+Math.log2(d.count)*.0475):.2125)
-        .pointAltitude(d=>d.isCluster ? .055 : .035)
-        .pointResolution(20)
-        .pointLabel(d=>d.isCluster
-          ?'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+d.count+' specimens</b><br>Click to zoom in</div>'
-          :'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+esc(d.name)+'</b><br>'+esc(d.place)+'</div>')
-        .onPointClick(d=>{
-          if(d.isCluster){
-            const current=globe.pointOfView().altitude||2.35;
-            globe.pointOfView({lat:d.lat,lng:d.lon,altitude:Math.max(.28,current*.48)},850);
-          }else openExhibit(d);
-        });
-      const renderer=globe.renderer();
-      renderer.setPixelRatio(Math.min(3,(window.devicePixelRatio||1)*1.5));
-      globe.controls().autoRotate=false;
-      globe.controls().enableDamping=true;
-      globe.controls().dampingFactor=.08;
-      globe.controls().rotateSpeed=.65;
-      globe.controls().zoomSpeed=.8;
-      globe.enablePointerInteraction(true);
-      globe.pointOfView({lat:15,lng:0,altitude:2.35},0);
-      let clusterFrame=0;
-      const refreshGlobeClusters=()=>{
-        if(clusterFrame||!globeHost?.classList.contains('active'))return;
-        clusterFrame=requestAnimationFrame(()=>{
-          clusterFrame=0;
-          const altitude=globe.pointOfView().altitude||2.35;
-          const buckets=new Map();
-          for(const specimen of specimens){
-            if(altitude<=.62){buckets.set(specimen.id,{lat:specimen.lat,lng:specimen.lon,items:[specimen]});continue}
-            // Keep separate collection localities separate: a coarse lat/lon grid
-            // can incorrectly merge unrelated sites such as Watkins Glen and Stowe.
-            const key=(specimen.place||'').trim().toLowerCase()+'|'+specimen.lat.toFixed(4)+'|'+specimen.lon.toFixed(4);
-            if(!buckets.has(key))buckets.set(key,{lat:0,lng:0,items:[]});
-            buckets.get(key).items.push(specimen);
-          }
-          const points=[];
-          for(const bucket of buckets.values()){
-            if(bucket.items.length===1){points.push(bucket.items[0]);continue}
-            const lat=bucket.items.reduce((n,d)=>n+d.lat,0)/bucket.items.length;
-            const sin=bucket.items.reduce((n,d)=>n+Math.sin(d.lon*Math.PI/180),0);
-            const cos=bucket.items.reduce((n,d)=>n+Math.cos(d.lon*Math.PI/180),0);
-            const lng=Math.atan2(sin,cos)*180/Math.PI;
-            points.push({id:'cluster-'+bucket.items.map(d=>d.id).join('-'),name:'Specimen group',place:bucket.items.map(d=>d.place).join(', '),lat,lng:lng,lon:lng,count:bucket.items.length,isCluster:true});
-          }
-          globe.pointsData(points);
-        });
-      };
-      globe.controls().addEventListener('change',refreshGlobeClusters);
-      refreshGlobeClusters();
-      globeHost.querySelector('.globe-loading')?.remove();
-      globeHost.dataset.loading='false';
-      requestAnimationFrame(globeSize);
-    }catch(e){
-      const loading=globeHost.querySelector('.globe-loading');
-      if(loading)loading.textContent='The 3D Earth could not load. Use Return to map to continue exploring the collection.';
-      console.error('Rocks globe:',e);
-    }finally{globeHost.dataset.loading='false';globeLoading=null}
-  })();
-  await globeLoading;
-  globeSize();
-}
-async function toggleTectonicBoundaries(){
-  if(tectonicVisible){
-    tectonicVisible=false;
-    if(globe)globe.pathsData([]);
-    tect.setAttribute('aria-pressed','false');
-    tect.setAttribute('aria-checked','false');
-    return;
-  }
-  tect.setAttribute('aria-pressed','true');
-  tect.setAttribute('aria-checked','true');
-  try{
-    if(!globe||!globeHost?.classList.contains('active'))throw Error('Open the globe before enabling tectonic plates');
-    if(!tectonic){
-      const r=await fetch('https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_boundaries.json');
-      if(!r.ok)throw Error('Boundary dataset HTTP '+r.status);
-      tectonic=await r.json();
-    }
-    const paths=[];
-    for(const feature of tectonic.features||[]){
-      const geometry=feature.geometry;
-      if(!geometry)continue;
-      let lines=[];
-      if(geometry.type==='LineString')lines=[geometry.coordinates];
-      else if(geometry.type==='MultiLineString')lines=geometry.coordinates;
-      for(const line of lines){
-        const coords=line.filter(p=>Array.isArray(p)&&Number.isFinite(+p[0])&&Number.isFinite(+p[1]))
-          .map(p=>({lat:+p[1],lng:+p[0]}));
-        if(coords.length>1)paths.push({coords});
-      }
-    }
-    if(!paths.length)throw Error('No usable LineString or MultiLineString features in boundary dataset');
-    globe.pathsData(paths)
-      .pathPoints('coords')
-      .pathPointLat(p=>p.lat)
-      .pathPointLng(p=>p.lng)
-      .pathColor(()=> '#f0b45c')
-      .pathStroke(.9)
-      .pathResolution(2);
-    tectonicVisible=true;
-  }catch(e){
-    tectonicVisible=false;
-    tect.setAttribute('aria-pressed','false');
-    tect.setAttribute('aria-checked','false');
-    console.error('Tectonic boundaries:',e);
-  }
-}
-addTool('Specimens',showSpecimenBrowser);
-const globeButton=addTool('3D Earth',showGlobe);globeButton.dataset.globe='true';globeButton.setAttribute('aria-pressed','false');
-function warmGlobeLibrary(){
-  const warm=()=>{
-    if(window.Globe||document.querySelector('script[data-globe-library]'))return;
-    const tag=document.createElement('script');
-    tag.src='https://unpkg.com/globe.gl';
-    tag.dataset.globeLibrary='true';
-    tag.onerror=()=>tag.remove();
-    document.head.append(tag);
-  };
-  if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:2500});
-  else setTimeout(warm,1200);
-}
-load().then(()=>{
-  warmGlobeLibrary();
-  if(!specimens.length){tools.title='Atlas tools; specimen data is unavailable';tools.querySelectorAll('button').forEach(b=>b.disabled=true);return}
+const M=window.RocksMap,map=document.getElementById('map');
+if(!M||!map)return;
+const GLOBE_LIB='https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js';
+const THREE_LIB='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+const $=s=>document.querySelector(s);
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+const libs={};
+const lib=src=>libs[src]??=new Promise((ok,no)=>{
+  const s=el('script');s.src=src;s.onload=ok;
+  s.onerror=()=>{delete libs[src];s.remove();no(Error('Could not load '+src))};
+  document.head.append(s);
 });
-function showAreaOnGlobe(s){
-  if(!globe||!globeHost?.classList.contains('active'))return false;
-  globe.pointOfView({lat:s.lat,lng:s.lon,altitude:1.45},900);
-  return true;
+
+/* ---------- 3D globe ---------- */
+const host=$('#globe'),over=$('#over'),RAD=Math.PI/180,FOV=50;
+const NEAREST=.0002,FARTHEST=4,WHOLE=1.4; // heights above the ground, in globe radii; WHOLE shows the full disc
+let globe=null,opening=null,is3D=false,pov={lat:0,lng:0,altitude:WHOLE},entered=null,Texture=null,settle=0,turned=0;
+
+// The same camera as the globe's, as a d3 projection, so pins and lines land exactly on the terrain.
+const camera=()=>{
+  const [W,H]=M.size,P=1+pov.altitude;
+  return d3.geoProjection((x,y)=>{const c=Math.cos(y),k=(P-1)/(P-c*Math.cos(x));return [k*c*Math.sin(x),k*Math.sin(y)]})
+    .scale(focal()/pov.altitude).translate([W/2,H/2]).rotate([-pov.lng,-pov.lat]).clipAngle(Math.acos(1/P)/RAD-.01).precision(.5);
+};
+const focal=()=>M.size[1]/2/Math.tan(FOV/2*RAD);
+const away=(a,b)=>d3.geoDistance([a.lng,a.lat],[b.lng,b.lat]);
+const spot=r=>({lat:r.lat,lng:r.lon});
+const clampAlt=a=>Math.max(NEAREST,Math.min(FARTHEST,a));
+const fly=(to,ms=650,now)=>globe?.pointOfView({...to,altitude:clampAlt(to.altitude)},now||M.still.matches?0:ms);
+let cam=camera();
+
+const sphere={
+  place(r){return is3D&&globe&&away(spot(r),pov)<Math.acos(1/(1+pov.altitude))?cam([r.lon,r.lat]):null},
+  reach:r=>r.radius/6371008.8*focal()/pov.altitude,
+  ring(g,r){d3.geoPath(cam,g)(d3.geoCircle().center([r.lon,r.lat]).radius(r.radius/6371008.8/RAD).precision(4)())},
+  most:()=>2*Math.PI/1024*focal()/NEAREST,
+  fit(rs,now,least=NEAREST){
+    if(!rs.length)return;
+    const c=d3.geoCentroid({type:'MultiPoint',coordinates:rs.map(r=>[r.lon,r.lat])}),mid={lng:c[0],lat:c[1]};
+    const far=Math.max(1e-5,d3.max(rs,r=>away(spot(r),mid))),side=Math.min(...M.size);
+    const tan=Math.max(side*.15,side/2-M.clear)/focal(); // stay clear of the toolbar
+    fly({...mid,altitude:Math.max(least,Math.cos(far)+Math.sin(far)/tan-1)},650,now);
+  },
+  home(now){sphere.fit(M.rocks,now,Math.max(WHOLE,WHOLE*M.size[1]/M.size[0]))},
+  fly(r){fly({...spot(r),altitude:Math.min(pov.altitude,height(60,r.lat))})},
+  area(r){fly({...spot(r),altitude:r.radius/6371008.8*focal()/(Math.min(...M.size)*.34)})},
+  zoomBy(f){const now=globe?.pointOfView();if(now)fly({...now,altitude:now.altitude/f},200)},
+  size(){
+    const [W,H]=M.size,r=devicePixelRatio||1;
+    over.width=W*r;over.height=H*r;globe?.width(W).height(H);cam=camera();
+  },
+  draw(){
+    const g=over.getContext('2d'),r=devicePixelRatio||1,[W,H]=M.size;
+    g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+    if(!globe)return;
+    if(M.plates){g.beginPath();d3.geoPath(cam,g)(M.plates);M.plateLines(g,1)}
+    g.fillStyle=M.tint('--shade');g.fillRect(0,0,W,H);
+    M.circles(g);
+    settle||=setTimeout(rest,140);
+  }
+};
+// The flat map's zoom k and the globe's height that show the same ground scale at a latitude.
+const height=(k,lat)=>focal()*Math.cos(lat*RAD)/(k*1024/(2*Math.PI));
+const flatZoom=(alt,lat)=>focal()*Math.cos(lat*RAD)/(alt*1024/(2*Math.PI));
+
+// Terrain: the flat map's own shaded tiles, laid on the sphere.
+const latOf=(y,n)=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))/RAD;
+function around(z){
+  const n=2**z,[W,H]=M.size,edge=Math.acos(1/(1+pov.altitude));
+  const see=Math.min(edge,pov.altitude*Math.hypot(W,H)/2/focal()*1.25),out=[];
+  const row=l=>{l=Math.max(-85,Math.min(85,l))*RAD;return Math.min(n-1,Math.max(0,Math.floor((1-Math.asinh(Math.tan(l))/Math.PI)/2*n)))};
+  const top=pov.lat+see/RAD,low=pov.lat-see/RAD,wide=Math.max(Math.abs(top),Math.abs(low))>80?180:Math.min(180,see/RAD/Math.cos(Math.max(Math.abs(top),Math.abs(low))*RAD));
+  const x0=Math.floor((pov.lng-wide+180)/360*n),x1=Math.min(x0+n-1,Math.floor((pov.lng+wide+180)/360*n));
+  for(let y=row(top);y<=row(low);y++)for(let x=x0;x<=x1;x++){
+    const mid={lat:latOf(y+.5,n),lng:(x+.5)/n*360-180},d=away(mid,pov);
+    if(d<see+Math.PI/n*1.5)out.push({x:((x%n)+n)%n,y,z,d});
+  }
+  return out.sort((a,b)=>a.d-b.d);
 }
-window.RocksAtlas={openExhibit,showGlobe,hideGlobe,showAreaOnGlobe,isGlobeVisible:()=>!!globeHost?.classList.contains('active')};
+function skin(o){ // tile rows are spaced by Mercator; the sphere needs them spaced evenly in latitude
+  const n=2**o.z,N=256,c=el('canvas');c.width=c.height=N;
+  const g=c.getContext('2d'),north=latOf(o.y,n),south=latOf(o.y+1,n);
+  for(let v=0;v<N;v++){
+    const lat=(north+(south-north)*(v+.5)/N)*RAD,y=((1-Math.asinh(Math.tan(lat))/Math.PI)/2*n-o.y)*N;
+    g.drawImage(o.c,0,Math.max(0,Math.min(N-1,y-.5)),N,1,0,v,N,1);
+  }
+  const t=new Texture(c);t.colorSpace=globe.globeMaterial().emissiveMap.colorSpace;t.anisotropy=4;t.needsUpdate=true;
+  const m=unlit(globe.globeMaterial().clone(),t);
+  o.north=north;o.south=south;o.free=()=>{t.dispose();m.dispose()};
+  return m;
+}
+function unlit(m,t){ // show the picture at its own brightness, as the flat map does
+  (m.color??=m.emissive.clone()).set('#000');m.specular?.set('#000');m.emissive.set('#fff');m.emissiveMap=t;m.map=m.bumpMap=null;m.needsUpdate=true;return m;
+}
+function terrain(){
+  if(!is3D||!globe||!Texture||M.dem===false)return;
+  const scale=focal()/pov.altitude*(devicePixelRatio||1)*2*Math.PI/256*Math.cos(Math.min(75,Math.abs(pov.lat))*RAD);
+  let z=Math.max(2,Math.min(14,Math.round(Math.log2(scale)+.2))),want=around(z);
+  while(want.length>70&&z>2)want=around(--z);
+  const under=z>4?around(z-3):[];
+  M.request([...under,...want]);
+  const ready=[...under,...want].map(t=>M.cache.get(`${t.z}/${t.x}/${t.y}`)).filter(o=>o?.c);
+  for(const o of ready){o.skin??=skin(o);o.lift=pov.altitude*(o.z===z?.003:.0015)}
+  globe.tilesData(ready);
+}
+function rest(){ // wait until the globe settles, as the flat map does
+  settle=0;if(performance.now()-turned<120)settle=setTimeout(rest,140);else terrain();
+}
+const note=text=>{let n=$('#globe-note');if(!text)return n?.remove();if(!n){n=el('p');n.id='globe-note';n.setAttribute('role','status');map.append(n)}n.textContent=text};
+
+async function build(){
+  await lib(GLOBE_LIB);
+  const [W,H]=M.size;
+  await new Promise(ok=>{
+    const g=Globe({animateIn:false})(host).width(W).height(H)
+      .globeImageUrl('data/relief/globe.webp').backgroundColor('#10151b')
+      .atmosphereColor('#8da8c6').atmosphereAltitude(.16)
+      .enablePointerInteraction(false)
+      .tileLat(o=>(o.north+o.south)/2).tileLng(o=>(o.x+.5)/2**o.z*360-180)
+      .tileWidth(o=>360/2**o.z).tileHeight(o=>o.north-o.south)
+      .tileAltitude(o=>o.lift).tileMaterial(o=>o.skin)
+      .tileCurvatureResolution(o=>360/2**o.z/12).tilesTransitionDuration(0)
+      .onGlobeReady(()=>{globe=g;ok()});
+  });
+  const m=globe.globeMaterial();Texture=m.map.constructor;unlit(m,m.map);
+  globe.renderer().setPixelRatio(Math.min(3,devicePixelRatio||1));
+  const c=globe.controls();c.enableDamping=!M.still.matches;c.maxDistance=100*(1+FARTHEST);c.minDistance=100*(1+NEAREST);
+  c.addEventListener('start',()=>{M.moved();globe.pointOfView({...globe.pointOfView()})}); // a drag stops any flight
+}
+$('#pins').addEventListener('wheel',e=>{ // scrolling over a pin still zooms the globe
+  if(is3D&&globe){e.preventDefault();globe.renderer().domElement.dispatchEvent(new WheelEvent('wheel',e))}
+},{passive:false});
+function lens(){ // let the camera come as close as the flat map does
+  const c=globe.camera(),near=Math.max(.003,Math.min(.1,pov.altitude*30));
+  if(Math.abs(c.near/near-1)>.2){c.near=near;c.updateProjectionMatrix()}
+}
+function watch(){ // follow the camera while the globe is open
+  if(!is3D)return;
+  const p=globe.pointOfView();
+  if(p.lat!==pov.lat||p.lng!==pov.lng||p.altitude!==pov.altitude){pov=p;cam=camera();turned=performance.now();lens();M.redraw()}
+  requestAnimationFrame(watch);
+}
+async function open3D(){
+  if(is3D)return;
+  is3D=true;mark();host.hidden=over.hidden=false;
+  const from=M.where(),atHome=M.home;
+  M.setView(sphere);
+  if(!globe){
+    note('Loading 3D globe…');
+    try{await (opening??=build());note()}
+    catch(e){console.error(e);opening=null;if(is3D){close3D();note('The 3D globe could not load. Showing the 2D map.');setTimeout(note,4000)}return}
+    if(!is3D)return; // switched back while it loaded
+  }
+  globe.resumeAnimation();sphere.size();
+  if(atHome)sphere.home(true);
+  else fly({lat:from.lat,lng:from.lng,altitude:Math.min(WHOLE*1.5,height(from.k,from.lat))},0,true);
+  pov=globe.pointOfView();cam=camera();lens();entered={...pov};M.redraw();watch();
+}
+function close3D(){
+  if(!is3D)return;
+  is3D=false;mark();note();clearTimeout(settle);settle=0;host.hidden=over.hidden=true;globe?.pauseAnimation();
+  const moved=globe&&entered&&(away(pov,entered)>1e-6||Math.abs(pov.altitude/entered.altitude-1)>.001);
+  M.setView(M.flat);
+  if(M.home)M.flat.home(true);
+  else if(moved)M.goTo({lat:pov.lat,lng:pov.lng,k:flatZoom(pov.altitude,pov.lat)});
+  entered=null;
+}
+
+/* ---------- Toolbar: the same buttons in both views ---------- */
+const tools=el('nav');tools.id='atlas-tools';tools.setAttribute('aria-label','Map tools');
+const tool=(text,fn,pressed)=>{const b=el('button','',text);b.type='button';b.onclick=fn;if(pressed!=null)b.setAttribute('aria-pressed',pressed);tools.append(b);return b};
+tool('Specimens',openCatalogue);
+const platesButton=tool('Plates',async()=>{
+  const on=platesButton.getAttribute('aria-pressed')!=='true';
+  platesButton.setAttribute('aria-pressed',on);platesButton.setAttribute('aria-pressed',await M.setPlates(on));
+},false);
+platesButton.title='Tectonic plate boundaries';platesButton.setAttribute('aria-label','Tectonic plates');
+const b2=tool('2D',close3D,true),b3=tool('3D',open3D,false);
+b2.title='Flat map';b2.setAttribute('aria-label','2D map');b3.title='Globe';b3.setAttribute('aria-label','3D globe');
+const mark=()=>{b2.setAttribute('aria-pressed',!is3D);b3.setAttribute('aria-pressed',is3D)};
+map.append(tools);
+
+/* ---------- Exhibits ---------- */
+const modal=el('div','atlas-modal');modal.hidden=true;
+modal.innerHTML='<section class="atlas-sheet" role="dialog" aria-modal="true" aria-labelledby="atlas-title"><div class="atlas-head"><h2 id="atlas-title"></h2><button class="atlas-pill" type="button">Close</button></div><div class="atlas-body" id="atlas-content"></div></section>';
+document.body.append(modal);
+const shut=modal.querySelector('.atlas-pill');let back=null;
+function openModal(title,...content){
+  if(modal.hidden)back=document.activeElement;
+  $('#atlas-title').textContent=title;$('#atlas-content').replaceChildren(...content);
+  modal.hidden=false;modal.firstElementChild.scrollTop=0;shut.focus({preventScroll:true});
+}
+function closeModal(){if(modal.hidden)return;modal.hidden=true;$('#atlas-content').replaceChildren();if(back?.isConnected)back.focus({preventScroll:true})}
+shut.onclick=closeModal;
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!modal.hidden)closeModal();else if(is3D&&e.target.id!=='q')close3D()}
+  if(e.key==='Tab'&&!modal.hidden){ // keep focus inside the open dialog
+    const f=[...modal.querySelectorAll('button,a,input')],first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  }
+});
+
+function openExhibit(r){
+  const grid=el('div','atlas-grid'),left=el('div'),right=el('div'),hero=el('div','atlas-hero');
+  left.append(hero);
+  if(/^(photos\/|https:\/\/)/.test(r.photo)){
+    const img=el('img');img.src=r.photo;img.alt=r.name;img.onerror=()=>{img.remove();drawRock(hero,left,r)};hero.append(img);
+  }else drawRock(hero,left,r);
+  right.append(el('p','atlas-muted',r.place),el('p','',r.notes||'No field description has been added yet.'));
+  const facts=el('div','atlas-facts');
+  for(const [k,v] of [['Type',M.cap(r.type)],['Collected',r.acquired||'Not recorded'],['Coordinates',`${r.lat.toFixed(4)}°, ${r.lon.toFixed(4)}°`],['Accuracy',`Likely within ${M.dist(r.radius)} of the pin`]]){
+    const f=el('div','atlas-fact');f.append(el('b','',k),el('span','',v));facts.append(f);
+  }
+  const geo=el('p','atlas-status','Looking up the mapped geology here…');geology(r,geo);
+  const actions=el('div','atlas-actions'),area=el('button','','Show area'),osm=el('a','','Open in OpenStreetMap');
+  area.type='button';area.onclick=()=>{closeModal();M.show(r);M.moved();M.view.area(r)};
+  osm.href=M.osm(r);osm.target='_blank';osm.rel='noopener';actions.append(area,osm);
+  right.append(facts,geo,actions);grid.append(left,right);openModal(r.name,grid);
+}
+async function geology(r,out){
+  try{
+    const res=await fetch(`https://macrostrat.org/api/v2/geologic_units/map?lat=${r.lat}&lng=${r.lon}`);
+    if(!res.ok)throw Error(res.status);
+    const j=await res.json(),d=(j.success?.data||j.data||[])[0];
+    if(!d){out.textContent='Macrostrat has no mapped unit at this point.';return}
+    const top=d.t_age??d.t_int_age,base=d.b_age??d.b_int_age;
+    const age=top!=null&&base!=null?`${base}–${top} million years`:d.best_int_name||d.age;
+    out.textContent=[`Mapped geology at the pin: ${d.name||d.unit_name||d.strat_name||'unnamed unit'}.`,(d.lith||d.lithology)&&`Rock types: ${d.lith||d.lithology}.`,age&&`Age: ${age}.`,'Source: Macrostrat. This describes the area, not this specimen.'].filter(Boolean).join(' ');
+  }catch(e){console.error(e);out.textContent='The geology lookup is unavailable right now.'}
+}
+async function drawRock(hero,left,r){ // an illustration for rocks without a photo
+  const canvas=el('canvas'),msg=el('span','atlas-muted','Loading 3D model…');hero.append(canvas,msg);
+  try{
+    if(!window.THREE)await lib(THREE_LIB);
+    if(!canvas.isConnected)return;
+    const THREE=window.THREE,w=hero.clientWidth,h=hero.clientHeight;
+    const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(34,w/h,.1,100);cam.position.z=4.1;
+    const gl=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(w,h,false);
+    scene.add(new THREE.HemisphereLight(0xe6f0ff,0x28221b,2.1));
+    for(const [c,i,x,y,z] of [[0xffffff,3,-3,4,5],[0x8bb6c9,1.2,3,-2,-3]]){const l=new THREE.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l)}
+    const seed=[...r.name].reduce((a,c)=>a+c.charCodeAt(0),0),geo=new THREE.IcosahedronGeometry(1,16),p=geo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const s=1+Math.sin(x*8+seed)*Math.cos(y*7+seed*.3)*Math.sin(z*9+seed*.1)*.075+Math.sin(x*17+y*11+seed)*.018;
+      p.setXYZ(i,x*s*1.12,y*s*.78,z*s*.92);
+    }
+    geo.computeVertexNormals();
+    const mat=new THREE.MeshStandardMaterial({color:M.tint(`--${r.type}`),roughness:.88,metalness:.04}),rock=new THREE.Mesh(geo,mat);scene.add(rock);
+    msg.remove();left.append(el('p','atlas-muted','Illustration, not a scan of this rock. Drag to turn it.'));
+    let drag=null;canvas.style.cursor='grab';
+    canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'};
+    canvas.onpointermove=e=>{if(!drag)return;rock.rotation.y+=(e.clientX-drag[0])*.012;rock.rotation.x+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY]};
+    canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;canvas.style.cursor='grab'};
+    (function spin(){
+      if(!canvas.isConnected){gl.dispose();gl.forceContextLoss();geo.dispose();mat.dispose();return}
+      if(!drag&&!M.still.matches)rock.rotation.y+=.0025;
+      gl.render(scene,cam);requestAnimationFrame(spin);
+    })();
+  }catch(e){console.error(e);msg.textContent='The 3D model could not load.'}
+}
+function openCatalogue(){
+  const find=el('input'),cards=el('div','atlas-cards');
+  find.id='atlas-find';find.type='search';find.placeholder='Search rocks or places';find.setAttribute('aria-label','Search the catalogue');
+  const paint=()=>cards.replaceChildren(...M.rocks.filter(r=>M.match(r,find.value)).map(r=>{
+    const b=el('button','atlas-card'),t=el('span'),dot=el('span','dot');
+    b.type='button';dot.style.setProperty('--c',`var(--${r.type})`);t.append(el('b','',r.name),el('small','',r.place));b.append(dot,t);
+    b.onclick=()=>{M.show(r,true);openExhibit(r)};return b;
+  }));
+  find.oninput=paint;paint();openModal(`Specimens (${M.rocks.length})`,find,cards);
+}
+
+window.RocksAtlas={openExhibit,open3D,close3D};
+// Fetch the globe library once the page is idle, so the first switch to 3D is quick.
+const warm=()=>lib(GLOBE_LIB).catch(()=>{});
+'requestIdleCallback' in window?requestIdleCallback(warm,{timeout:2500}):setTimeout(warm,1200);
 })();

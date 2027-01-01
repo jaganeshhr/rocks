@@ -1,48 +1,46 @@
-/* Rocks atlas additions — use the original page's design tokens and control language. */
-#atlas-tools{position:absolute;top:12px;right:12px;z-index:5;display:flex;align-items:center;gap:0;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 4px #0002}
+/* Atlas: toolbar, 3D globe and specimen exhibits. Colors, radii and sizes come from the page's own tokens.
+   Pins, circles, zoom buttons and credit are the page's own elements in both 2D and 3D, so they have no rules here. */
+#atlas-tools{position:absolute;top:12px;right:12px;z-index:5;display:flex;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;cursor:default}
 #atlas-tools::-webkit-scrollbar{display:none}
-#atlas-tools button{flex:none;min-height:44px;padding:0 13px;border:0;border-radius:0;background:transparent;color:var(--ink);font:500 13px/1.2 "Schibsted Grotesk",system-ui,sans-serif;white-space:nowrap}
+#atlas-tools button{flex:none;height:44px;padding:0 13px;border:0;background:none;font-size:14px;white-space:nowrap}
 #atlas-tools button+button{border-left:1px solid var(--line)}
-#atlas-tools button[aria-pressed=true]{background:var(--wash);color:var(--ink)}
-#atlas-tools button:focus-visible,.globe-close:focus-visible{outline:2px solid var(--hi);outline-offset:-3px}
-.atlas-modal{position:fixed;inset:0;z-index:10010;background:color-mix(in srgb,var(--ink) 35%,transparent);display:grid;place-items:center;padding:18px}
-.atlas-modal[hidden]{display:none}
-.atlas-sheet{width:min(900px,100%);max-height:min(92vh,900px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px #0003}
-.atlas-head{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--line)}
-.atlas-head h2{margin:0;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
-.atlas-close{min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif}
-.atlas-body{padding:18px}.atlas-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:20px}
-.atlas-hero{min-height:270px;border-radius:10px;background:var(--wash);display:grid;place-items:center;overflow:hidden}
-.atlas-hero canvas{position:relative;width:100%;height:300px;inset:auto}
-.atlas-body h3{margin:0 0 8px;font-size:15px;font-weight:700}.atlas-muted{color:var(--dim);font-size:13px}
-.atlas-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
-.atlas-fact{padding:11px;background:var(--wash);border:1px solid var(--line);border-radius:9px}
-.atlas-fact b{display:block;font-size:12px;color:var(--dim);font-weight:500}.atlas-fact span{font-size:14px}
-.atlas-body p{line-height:1.55}.atlas-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
-.atlas-buttons button{min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:22px;background:var(--wash);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif}
-/* The globe is a body-level overlay: it must not sit inside the D3 map surface,
-   otherwise map drag handlers compete with globe rotation and marker picking. */
-#atlas-globe{position:fixed;z-index:10000;background:#10151b;display:none;overflow:hidden;isolation:isolate}
-#atlas-globe.active{display:block}
-#atlas-globe-canvas{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:auto}
-#atlas-globe-canvas canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block;touch-action:none;pointer-events:auto}
-#atlas-globe .globe-actions{position:absolute;top:12px;right:12px;z-index:10002;pointer-events:auto}
-#atlas-globe .globe-loading{position:absolute;left:50%;top:50%;z-index:10001;transform:translate(-50%,-50%);padding:12px 16px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(15,21,27,.9);color:#f4f5f6;font:500 13px "Schibsted Grotesk",system-ui,sans-serif;pointer-events:none;white-space:nowrap}
-#atlas-globe .globe-close{position:relative;z-index:10003;pointer-events:auto;min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif;box-shadow:0 1px 4px #0003;cursor:pointer}
-.atlas-status{padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--wash);font-size:13px;color:var(--dim)}
-@media(max-width:700px){#atlas-tools{left:10px;right:10px;top:8px;max-width:calc(100% - 20px)}#atlas-tools button{min-height:40px;padding:0 11px;font-size:12px}.atlas-grid{grid-template-columns:1fr}.atlas-hero{min-height:220px}.atlas-body{padding:14px}#atlas-globe .globe-actions{top:8px;right:8px}#atlas-globe .globe-close{min-height:40px;padding:0 11px}}
+#atlas-tools button[aria-pressed=true]{background:var(--hi);color:var(--on)}
+#atlas-tools button:disabled{color:var(--dim);cursor:default}
+#atlas-tools button:focus-visible{outline-offset:-3px}
+@media(hover:hover){#atlas-tools button:not([aria-pressed=true],:disabled):hover,.atlas-pill:hover,.atlas-card:hover{background:var(--wash)}}
 
-/* Globe-only tectonic layer toggle */
-#atlas-globe .globe-tectonic{position:relative;z-index:10003;pointer-events:auto;border:1px solid rgba(255,255,255,.3);border-radius:7px;padding:9px 12px;background:rgba(19,27,35,.94);color:#f4f5f6;font:500 12px inherit;cursor:pointer}
-#atlas-globe .globe-tectonic::before{content:' ';display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:1px solid currentColor;border-radius:3px}
-#atlas-globe .globe-tectonic[aria-checked="true"]::before{content:'✓';font-size:11px;line-height:12px;text-align:center;background:#f0b45c;color:#10151b;border-color:#f0b45c}
-#atlas-globe .globe-tectonic:focus-visible,#atlas-globe .globe-close:focus-visible{outline:2px solid #f0b45c;outline-offset:3px}
+#globe{position:absolute;inset:0;background:#10151b}
+#globe canvas{touch-action:none}
+#over{pointer-events:none}
+#globe-note{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);margin:0;padding:10px 14px;width:max-content;max-width:calc(100% - 32px);background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:14px;text-align:center;pointer-events:none}
 
-/* Keep the globe's zoom/home control visually identical to the 2D map #ctl. */
-#atlas-globe .globe-nav{position:absolute;right:12px;bottom:12px;z-index:10004;display:grid;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:10px;cursor:default;box-shadow:none}
-#atlas-globe .globe-nav-button{width:44px;height:44px;padding:0;border:0;border-bottom:0;border-radius:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
-#atlas-globe .globe-nav-button+.globe-nav-button{border-top:1px solid var(--line)}
-#atlas-globe .globe-nav-button:hover{background:var(--wash)}
-#atlas-globe .globe-nav-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#atlas-globe .globe-nav-button:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
-@media(max-width:700px){#atlas-globe .globe-nav{right:12px;bottom:12px}#atlas-globe .globe-nav-button{width:44px;height:44px}}
+.atlas-modal{position:fixed;inset:0;z-index:20;background:#0008;display:grid;place-items:center;padding:16px}
+.atlas-sheet{width:min(900px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.atlas-head{position:sticky;top:0;z-index:2;grid-area:auto;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.atlas-head h2{margin:0;font-size:20px;line-height:1.2;letter-spacing:-.02em}
+.atlas-pill{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:none;font-size:14px}
+.atlas-body{padding:16px}
+.atlas-body p{margin:0 0 10px}
+.atlas-muted{color:var(--dim);font-size:14px}
+.atlas-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.atlas-hero{position:relative;height:300px;border-radius:10px;background:var(--wash);display:grid;place-items:center;overflow:hidden}
+.atlas-hero img{width:100%;height:100%;object-fit:contain}
+.atlas-hero canvas{touch-action:pan-y}
+.atlas-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.atlas-fact,.atlas-status{padding:10px 12px;background:var(--wash);border-radius:10px;font-size:14px}
+.atlas-fact b{display:block;font-size:13px;color:var(--dim);font-weight:500}
+.atlas-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:14px}
+.atlas-actions button{height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--hi);color:var(--on);font-size:14px;font-weight:500}
+.atlas-actions a{padding:10px 0;color:inherit;text-decoration-color:var(--hi);text-decoration-thickness:2px;text-underline-offset:3px}
+#atlas-find{width:100%;height:44px;margin-bottom:12px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--sea);font-size:16px}
+.atlas-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:8px}
+.atlas-card{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:60px;border:1px solid var(--line);border-radius:10px;background:none;text-align:left}
+.atlas-card b{display:block;font-weight:500}.atlas-card small{display:block;font-size:14px;color:var(--dim)}
+
+@media(max-width:699px){
+  #atlas-tools{left:12px;right:auto}
+  #atlas-tools button{padding:0 11px}
+  .atlas-modal{padding:8px}
+  .atlas-grid{grid-template-columns:minmax(0,1fr)}
+  .atlas-hero{height:240px}
+}
