@@ -1,6 +1,6 @@
 /* Rocks atlas features */
 #atlas-tools{position:absolute;top:12px;right:12px;z-index:5;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:min(520px,calc(100% - 24px))}
-#atlas-tools button,.atlas-action{border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:9px 12px;font:500 13px inherit;box-shadow:0 2px 12px #0002}
+#atlas-tools button,.atlas-action{border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:9px 12px;font:500 13px/1.2 "Schibsted Grotesk",system-ui,sans-serif;box-shadow:0 2px 12px #0002}
 #atlas-tools button[aria-pressed=true]{background:var(--hi);color:var(--on);border-color:var(--hi)}
 #atlas-tools button:disabled{opacity:.45;cursor:not-allowed}
 .atlas-modal{position:fixed;inset:0;z-index:30;background:#080b10b8;display:grid;place-items:center;padding:18px}
