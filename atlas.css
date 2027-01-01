@@ -37,3 +37,12 @@
 #atlas-globe .globe-tectonic::before{content:' ';display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:1px solid currentColor;border-radius:3px}
 #atlas-globe .globe-tectonic[aria-checked="true"]::before{content:'✓';font-size:11px;line-height:12px;text-align:center;background:#f0b45c;color:#10151b;border-color:#f0b45c}
 #atlas-globe .globe-tectonic:focus-visible,#atlas-globe .globe-close:focus-visible{outline:2px solid #f0b45c;outline-offset:3px}
+
+/* Globe navigation controls mirror the map's compact zoom/home control stack. */
+#atlas-globe .globe-nav{position:absolute;right:14px;bottom:16px;z-index:10004;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:rgba(15,18,22,.88);box-shadow:0 3px 14px #0005;backdrop-filter:blur(8px)}
+#atlas-globe .globe-nav-button{width:54px;height:54px;display:grid;place-items:center;padding:0;border:0;border-bottom:1px solid rgba(255,255,255,.14);background:transparent;color:#f4f5f6;font:400 28px/1 system-ui,sans-serif;cursor:pointer}
+#atlas-globe .globe-nav-button:last-child{border-bottom:0}
+#atlas-globe .globe-nav-button:hover{background:rgba(255,255,255,.12)}
+#atlas-globe .globe-nav-button:focus-visible{outline:2px solid #f0b45c;outline-offset:-3px}
+#atlas-globe .globe-home{font-size:29px}
+@media(max-width:700px){#atlas-globe .globe-nav{right:10px;bottom:12px}#atlas-globe .globe-nav-button{width:48px;height:48px}}
