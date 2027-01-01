@@ -132,13 +132,14 @@ async function showGlobe(){
         clusterFrame=requestAnimationFrame(()=>{
           clusterFrame=0;
           const altitude=globe.pointOfView().altitude||2.35;
-          const cell=Math.max(2.2,Math.min(34,altitude*14));
           const buckets=new Map();
           for(const specimen of specimens){
             if(altitude<=.62){buckets.set(specimen.id,{lat:specimen.lat,lng:specimen.lon,items:[specimen]});continue}
-            const x=Math.floor((specimen.lon+180)/cell),y=Math.floor((specimen.lat+90)/cell),key=x+':'+y;
+            // Keep separate collection localities separate: a coarse lat/lon grid
+            // can incorrectly merge unrelated sites such as Watkins Glen and Stowe.
+            const key=(specimen.place||'').trim().toLowerCase()+'|'+specimen.lat.toFixed(4)+'|'+specimen.lon.toFixed(4);
             if(!buckets.has(key))buckets.set(key,{lat:0,lng:0,items:[]});
-            const bucket=buckets.get(key);bucket.items.push(specimen);
+            buckets.get(key).items.push(specimen);
           }
           const points=[];
           for(const bucket of buckets.values()){
