@@ -176,6 +176,7 @@ async function toggleTectonicBoundaries(){
   }catch(e){
     tectonicVisible=false;
     tect.setAttribute('aria-pressed','false');
+    tect.setAttribute('aria-checked','false');
     const key=globeHost?.querySelector('.globe-key');
     if(key)key.textContent='Tectonic boundaries unavailable: '+(e.message||'data could not be loaded')+'.';
     console.error('Tectonic boundaries:',e);
