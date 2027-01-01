@@ -36,3 +36,16 @@ Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Tile
 Relief, rivers, lakes and region names: Natural Earth (public domain).
 
 Coastlines: Natural Earth, through `world-atlas`. Map code: D3.
+
+## Geological atlas features
+
+The page also includes an interactive atlas layer:
+
+- **Specimen exhibits** open a focused record with the collection notes, coordinates, location uncertainty, available photo, and a regional geological-context lookup from [Macrostrat](https://macrostrat.org/). Macrostrat results describe mapped geology at the pin; they are not laboratory identifications of the specimen.
+- **3D specimen study** provides an illustrative, rotatable procedural rock model when no specimen photograph is available. It is not a scan or a measured reconstruction. Add a real photo in the `photo` CSV column to show that instead.
+- **Compare** puts two collection records side by side, including classification, location, notes, and coordinate uncertainty.
+- **3D Earth** plots the collection localities on a rotatable globe.
+- **Geology layer** looks up mapped geological units and approximate ages for collection localities.
+- **Tectonic boundaries** adds global plate-boundary traces to the 3D Earth view.
+
+These additions remain static-site features: no server or build step is required. Globe rendering and external geological lookups require an internet connection and may be unavailable if a third-party service is down or blocks the request. The existing relief map and collection list remain available independently.
