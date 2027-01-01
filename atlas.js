@@ -105,7 +105,7 @@ async function showGlobe(){
         .pointLat(d=>d.lat)
         .pointLng(d=>d.lon)
         .pointColor(d=>typeColor(d.type))
-        .pointRadius(3.2)
+        .pointRadius(1.7)
         .pointAltitude(.035)
         .pointResolution(20)
         .pointLabel(d=>'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+esc(d.name)+'</b><br>'+esc(d.place)+'</div>')
@@ -195,5 +195,10 @@ load().then(()=>{
   warmGlobeLibrary();
   if(!specimens.length){tools.title='Atlas tools; specimen data is unavailable';tools.querySelectorAll('button').forEach(b=>b.disabled=true);return}
 });
-window.RocksAtlas={openExhibit,showGlobe,hideGlobe};
+function showAreaOnGlobe(s){
+  if(!globe||!globeHost?.classList.contains('active'))return false;
+  globe.pointOfView({lat:s.lat,lng:s.lon,altitude:1.45},900);
+  return true;
+}
+window.RocksAtlas={openExhibit,showGlobe,hideGlobe,showAreaOnGlobe,isGlobeVisible:()=>!!globeHost?.classList.contains('active')};
 })();
