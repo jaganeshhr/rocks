@@ -61,7 +61,7 @@ async function showGlobe(){
     document.body.append(globeHost);
     if(typeof ResizeObserver!=='undefined'){
       globeResize=new ResizeObserver(()=>{if(globeHost.classList.contains('active'))globeSize()});
-      globeResize.observe(globeHost);
+      globeResize.observe(map);
     }else window.addEventListener('resize',globeSize);
   }
   globeHost.classList.add('active');
