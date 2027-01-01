@@ -48,6 +48,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .pin{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;display:grid;place-items:center}
 .pin i{width:16px;height:16px;border-radius:50%;background:var(--c);border:2.5px solid var(--bg);box-shadow:0 1px 4px #0006;font:700 13px/1 "Schibsted Grotesk",sans-serif;display:grid;place-items:center;transition:width .15s,height .15s}
 .pin.many i{width:32px;height:32px;background:var(--hi);color:var(--on);border:2px solid var(--bg)}
+.pin.fan{width:34px;height:34px;margin:-17px 0 0 -17px}
+.pin.fan::before{content:'';position:absolute;left:50%;top:50%;width:var(--r);height:2px;margin-top:-1px;transform-origin:0 50%;transform:rotate(var(--a));background:var(--ink);box-shadow:0 0 0 1px var(--bg);pointer-events:none}
+.pin.fan i{position:relative}
+.pin:focus-visible{outline:none;z-index:2}.pin:focus-visible i{outline:3px solid var(--ink);outline-offset:1px}
 .pin.on{z-index:2}.pin.on i{width:24px;height:24px;outline:4px solid var(--hi);outline-offset:1px}
 #credit{position:absolute;left:8px;bottom:8px;right:72px;margin:0;z-index:3;font-size:13px;line-height:1.3;pointer-events:none}
 #credit a{pointer-events:auto;display:inline-block;color:var(--ink);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:3px 7px;border-radius:6px}
@@ -254,25 +258,43 @@ function draw(){
 const match=(r,q)=>`${r.name} ${r.place} ${r.type} ${r.notes}`.toLowerCase().includes(q.trim().toLowerCase());
 const shown=(all)=>rocks.filter(r=>(!type||r.type===type)&&(all||!only||only.includes(r.id))&&match(r,$('q').value));
 
+// Rocks from one spot fan out in a ring once the map is close enough and nothing else is in the way.
+const spot=r=>r.lat+','+r.lon,STEP=34; // px between fanned pins
+const stack=r=>shown(true).filter(o=>spot(o)===spot(r));
+const ringOf=n=>Math.max(STEP/2,STEP/2/Math.sin(Math.PI/n));
+function closeUp(r){ // zoom at which a rock, and any fan around it, stands clear of its neighbors
+  const base=dem?60:8,n=stack(r).length;if(n<2)return base;
+  const near=d3.min(shown(true).filter(o=>spot(o)!==spot(r)),o=>Math.hypot(o.x-r.x,o.y-r.y))||1;
+  return Math.max(60,(ringOf(n)+STEP*2)/near);
+}
 function pins(){
-  const groups=[];
+  const groups=[],at=new Map(),spots=new Map(),fanned=new Set();
   for(const r of shown(true)){
-    const at=view.place(r);if(!at)continue; // behind the globe
-    const [x,y]=at;
-    const g=r.id===sel?null:groups.find(g=>!g.on&&Math.hypot(g.x-x,g.y-y)<26);
+    const p=view.place(r);if(!p)continue; // behind the globe
+    at.set(r,p);const k=spot(r);spots.has(k)?spots.get(k).push(r):spots.set(k,[r]);
+  }
+  for(const rs of spots.values()){
+    const [x,y]=at.get(rs[0]),n=rs.length,R=ringOf(n);
+    const clear=n>1&&view.reach({lat:rs[0].lat,radius:1000})>1&&[...spots.values()].every(o=>o===rs||Math.hypot(at.get(o[0])[0]-x,at.get(o[0])[1]-y)>R+STEP);
+    if(clear)rs.forEach((r,i)=>{const a=2*Math.PI*i/n-Math.PI/2;fanned.add(r);groups.push({x:x+R*Math.cos(a),y:y+R*Math.sin(a),rocks:[r],on:r.id===sel,fan:[R,a]})});
+  }
+  for(const [r,[x,y]] of at){
+    if(fanned.has(r))continue;
+    const g=r.id===sel?null:groups.find(g=>!g.on&&!g.fan&&Math.hypot(g.x-x,g.y-y)<26);
     if(g)g.rocks.push(r);else groups.push({x,y,rocks:[r],on:r.id===sel});
   }
   d3.select('#pins').selectAll('button').data(groups,g=>g.rocks.map(r=>r.id).join())
     .join(e=>{const b=e.append('button');b.append('i');return b})
-    .attr('class',g=>'pin'+(g.rocks.length>1?' many':'')+(g.on?' on':''))
+    .attr('class',g=>'pin'+(g.rocks.length>1?' many':'')+(g.on?' on':'')+(g.fan?' fan':''))
     .attr('aria-label',g=>g.rocks.length>1?`${g.rocks.length} rocks here`:`${g.rocks[0].name}, ${g.rocks[0].place}`)
     .attr('title',g=>g.rocks.length>1?null:g.rocks[0].name)
     .style('--c',g=>`var(--${g.rocks[0].type})`)
+    .style('--r',g=>g.fan?g.fan[0]+'px':null).style('--a',g=>g.fan?g.fan[1]+Math.PI+'rad':null)
     .style('transform',g=>`translate(${g.x}px,${g.y}px)`)
     .on('click',(e,g)=>{
       if(g.rocks.length===1){pick(g.rocks[0].id,false);window.RocksAtlas?.openExhibit(g.rocks[0]);return}
-      const far=d3.max(g.rocks,r=>Math.hypot(r.x-g.rocks[0].x,r.y-g.rocks[0].y));
-      if(far*view.most()<30){only=g.rocks.map(r=>r.id);sel=null;render()}else{home=false;view.fit(g.rocks)}
+      home=false;
+      if(g.rocks.every(r=>spot(r)===spot(g.rocks[0]))){only=stack(g.rocks[0]).map(r=>r.id);sel=null;render();view.fly(g.rocks[0])}else view.fit(g.rocks);
     })
     .select('i').text(g=>g.rocks.length>1?g.rocks.length:'');
 }
@@ -315,8 +337,8 @@ const go=t=>stage.transition().duration(still.matches?0:650).call(zoom.transform
 const CLEAR=84; // room at the top for the toolbar
 function fit(rs,now){
   if(!rs.length||!W)return;
-  const [x0,x1]=d3.extent(rs,r=>r.x),[y0,y1]=d3.extent(rs,r=>r.y),pad=48,clear=CLEAR;
-  const k=Math.max(zoom.scaleExtent()[0],Math.min(rs.length>1?zoom.scaleExtent()[1]:12,(W-pad*2)/(x1-x0||1e-6),(H-pad-clear)/(y1-y0||1e-6)));
+  const [x0,x1]=d3.extent(rs,r=>r.x),[y0,y1]=d3.extent(rs,r=>r.y),pad=52,side=108,clear=CLEAR; // side: the zoom buttons plus a fan of pins
+  const k=Math.max(zoom.scaleExtent()[0],Math.min(rs.length>1?zoom.scaleExtent()[1]:12,(W-side*2)/(x1-x0||1e-6),(H-pad-clear)/(y1-y0||1e-6)));
   const t=d3.zoomIdentity.translate(W/2-k*(x0+x1)/2,(H+clear-pad)/2-k*(y0+y1)/2).scale(k);
   now?stage.call(zoom.transform,t):go(t);
 }
@@ -334,9 +356,8 @@ const flat={
   place:r=>[T.applyX(r.x),T.applyY(r.y)],
   reach:r=>units(r)*T.k,
   ring:(g,r)=>g.arc(T.applyX(r.x),T.applyY(r.y),units(r)*T.k,0,2*Math.PI),
-  most:()=>zoom.scaleExtent()[1],
   fit,home:now=>fit(rocks,now),
-  fly:r=>to(r,Math.max(T.k,dem?60:8)),
+  fly:r=>to(r,Math.max(T.k,closeUp(r))),
   area:r=>to(r,Math.min(zoom.scaleExtent()[1],Math.min(W,H)*.34/units(r))),
   zoomBy:f=>stage.transition().duration(still.matches?0:200).call(zoom.scaleBy,f),
   size(){}
@@ -397,7 +418,7 @@ async function setPlates(on){
 }
 // Shared with atlas.js, so both views use the same rocks, filters, pins, circles and wording.
 window.RocksMap={
-  clear:CLEAR,flat,cap,dist,osm,tint,match,circles,plateLines,setPlates,request,cache,still,later,
+  clear:CLEAR,closeUp,flat,cap,dist,osm,tint,match,circles,plateLines,setPlates,request,cache,still,later,
   get rocks(){return rocks},get view(){return view},get home(){return home},get dem(){return dem},
   get plates(){return platesOn?plates:null},get size(){return [W,H]},
   tick:()=>++frame,moved(){home=false},redraw(){draw();pins()},
@@ -411,6 +432,6 @@ hot?.snapshot?.(()=>({q:$('q').value,type}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
-  <script src="atlas.js?v=20270101k" defer></script>
+  <script src="atlas.js?v=20270101l" defer></script>
 </body>
 </html>

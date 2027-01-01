@@ -37,7 +37,6 @@ const sphere={
   place(r){return is3D&&globe&&away(spot(r),pov)<Math.acos(1/(1+pov.altitude))?cam([r.lon,r.lat]):null},
   reach:r=>r.radius/6371008.8*focal()/pov.altitude,
   ring(g,r){d3.geoPath(cam,g)(d3.geoCircle().center([r.lon,r.lat]).radius(r.radius/6371008.8/RAD).precision(4)())},
-  most:()=>2*Math.PI/1024*focal()/NEAREST,
   fit(rs,now,least=NEAREST){
     if(!rs.length)return;
     const c=d3.geoCentroid({type:'MultiPoint',coordinates:rs.map(r=>[r.lon,r.lat])}),mid={lng:c[0],lat:c[1]};
@@ -46,7 +45,7 @@ const sphere={
     fly({...mid,altitude:Math.max(least,Math.cos(far)+Math.sin(far)/tan-1)},650,now);
   },
   home(now){sphere.fit(M.rocks,now,Math.max(WHOLE,WHOLE*M.size[1]/M.size[0]))},
-  fly(r){fly({...spot(r),altitude:Math.min(pov.altitude,height(60,r.lat))})},
+  fly(r){fly({...spot(r),altitude:Math.min(pov.altitude,height(M.closeUp(r),r.lat))})},
   area(r){fly({...spot(r),altitude:r.radius/6371008.8*focal()/(Math.min(...M.size)*.34)})},
   zoomBy(f){const now=globe?.pointOfView();if(now)fly({...now,altitude:now.altitude/f},200)},
   size(){

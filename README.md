@@ -49,4 +49,6 @@ The toolbar on the map works the same in both views:
 
 `index.html` owns the rocks, filters, pins, accuracy circles, terrain tiles, zoom buttons and credit. It shares them as `window.RocksMap`. The globe in `atlas.js` is a second backdrop for the same pins: it supplies the same functions as `RocksMap.flat` (`place`, `reach`, `ring`, `fit`, `home`, `fly`, `area`, `zoomBy`, `size`). Add a feature there once and both views get it.
 
+Rocks with identical coordinates fan out around their shared spot when you zoom in, so each can be opened.
+
 Region names, rivers and coastlines are drawn on the flat map only.
