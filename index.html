@@ -316,7 +316,11 @@ function pick(id,fly){
   const li=ul.querySelector(`[data-id="${id}"]`);li?.scrollIntoView({block:'nearest'});
   if(fly){li?.querySelector('.row').focus({preventScroll:true});const k=Math.max(T.k,dem?60:8);go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
 }
-function area(r){const k=Math.min(zoom.scaleExtent()[1],Math.min(W,H)*.34/units(r));go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k))}
+function area(r){
+  if(window.RocksAtlas?.isGlobeVisible?.()&&window.RocksAtlas.showAreaOnGlobe(r))return;
+  const k=Math.min(zoom.scaleExtent()[1],Math.min(W,H)*.34/units(r));
+  go(d3.zoomIdentity.translate(W/2-k*r.x,H/2-k*r.y).scale(k));
+}
 function size(){
   const w=map.clientWidth,h=map.clientHeight;if(!w||!h)return;
   const c=W?[(W/2-T.x)/T.k,(H/2-T.y)/T.k]:null;
