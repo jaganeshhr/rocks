@@ -60,8 +60,9 @@ async function showGlobe(){
     back.type='button';
     back.addEventListener('click',hideGlobe);
     actions.append(tect,back);
-    const key=el('div','globe-key','Collection localities · marker colors follow the collection classifications');
-    globeHost.append(globeCanvasHost,label,actions,key);
+    const loading=el('div','globe-loading','Preparing 3D Earth…');
+    globeHost.append(globeCanvasHost,loading,actions);
+    globeHost.dataset.loading='true';
     document.body.append(globeHost);
     if(typeof ResizeObserver!=='undefined'){
       globeResize=new ResizeObserver(()=>{if(globeHost.classList.contains('active'))globeSize()});
@@ -118,12 +119,14 @@ async function showGlobe(){
       globe.controls().zoomSpeed=.8;
       globe.enablePointerInteraction(true);
       globe.pointOfView({lat:15,lng:0,altitude:2.35},0);
+      globeHost.querySelector('.globe-loading')?.remove();
+      globeHost.dataset.loading='false';
       requestAnimationFrame(globeSize);
     }catch(e){
-      const key=globeHost.querySelector('.globe-key');
-      if(key)key.textContent='The 3D Earth could not load. Use Return to map to continue exploring the collection.';
+      const loading=globeHost.querySelector('.globe-loading');
+      if(loading)loading.textContent='The 3D Earth could not load. Use Return to map to continue exploring the collection.';
       console.error('Rocks globe:',e);
-    }finally{globeLoading=null}
+    }finally{globeHost.dataset.loading='false';globeLoading=null}
   })();
   await globeLoading;
   globeSize();
