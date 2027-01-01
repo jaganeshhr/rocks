@@ -20,15 +20,17 @@
 .atlas-fact b{display:block;font-size:12px;color:var(--dim);font-weight:500}.atlas-fact span{font-size:14px}
 .atlas-body p{line-height:1.55}.atlas-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
 .atlas-buttons button{min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:22px;background:var(--wash);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif}
-#atlas-globe{position:absolute;inset:0;z-index:8;background:#10151b;display:none;overflow:hidden}
+/* The globe is a body-level overlay: it must not sit inside the D3 map surface,
+   otherwise map drag handlers compete with globe rotation and marker picking. */
+#atlas-globe{position:fixed;z-index:10000;background:#10151b;display:none;overflow:hidden;isolation:isolate}
 #atlas-globe.active{display:block}
-#atlas-globe-canvas{position:absolute;inset:0;z-index:0;overflow:hidden}
-#atlas-globe-canvas canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block;touch-action:none}
-#atlas-globe .globe-label{position:absolute;top:14px;left:14px;z-index:10;display:grid;gap:3px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 13px;pointer-events:none;box-shadow:0 1px 4px #0002}
+#atlas-globe-canvas{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:auto}
+#atlas-globe-canvas canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block;touch-action:none;pointer-events:auto}
+#atlas-globe .globe-label{position:absolute;top:14px;left:14px;z-index:10001;display:grid;gap:3px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 13px;pointer-events:none;box-shadow:0 1px 4px #0002}
 #atlas-globe .globe-label strong{font-size:13px;letter-spacing:.02em}
 #atlas-globe .globe-label span{font-size:12px;color:var(--dim)}
-#atlas-globe .globe-actions{position:absolute;top:12px;right:12px;z-index:20;pointer-events:auto}
-#atlas-globe .globe-close{position:relative;z-index:21;pointer-events:auto;min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif;box-shadow:0 1px 4px #0003;cursor:pointer}
-#atlas-globe .globe-key{position:absolute;bottom:12px;left:12px;z-index:10;max-width:min(420px,calc(100% - 24px));padding:8px 11px;border:1px solid #ffffff35;border-radius:9px;background:#10151bd9;color:#f1f1ef;font-size:12px;pointer-events:none}
+#atlas-globe .globe-actions{position:absolute;top:12px;right:12px;z-index:10002;pointer-events:auto}
+#atlas-globe .globe-close{position:relative;z-index:10003;pointer-events:auto;min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 13px "Schibsted Grotesk",system-ui,sans-serif;box-shadow:0 1px 4px #0003;cursor:pointer}
+#atlas-globe .globe-key{position:absolute;bottom:12px;left:12px;z-index:10001;max-width:min(420px,calc(100% - 24px));padding:8px 11px;border:1px solid #ffffff35;border-radius:9px;background:#10151bd9;color:#f1f1ef;font-size:12px;pointer-events:none}
 .atlas-status{padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--wash);font-size:13px;color:var(--dim)}
 @media(max-width:700px){#atlas-tools{left:10px;right:10px;top:8px;max-width:calc(100% - 20px)}#atlas-tools button{min-height:40px;padding:0 11px;font-size:12px}.atlas-grid{grid-template-columns:1fr}.atlas-hero{min-height:220px}.atlas-body{padding:14px}#atlas-globe .globe-label{top:8px;left:8px;max-width:58%}#atlas-globe .globe-actions{top:8px;right:8px}#atlas-globe .globe-close{min-height:40px;padding:0 11px}}
