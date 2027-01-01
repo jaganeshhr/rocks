@@ -179,6 +179,21 @@ async function toggleTectonicBoundaries(){
 }
 addTool('Specimens',showSpecimenBrowser);
 const globeButton=addTool('3D Earth',showGlobe);globeButton.dataset.globe='true';globeButton.setAttribute('aria-pressed','false');
-load().then(()=>{if(!specimens.length){tools.title='Atlas tools; specimen data is unavailable';tools.querySelectorAll('button').forEach(b=>b.disabled=true);return}});
+function warmGlobeLibrary(){
+  const warm=()=>{
+    if(window.Globe||document.querySelector('script[data-globe-library]'))return;
+    const tag=document.createElement('script');
+    tag.src='https://unpkg.com/globe.gl';
+    tag.dataset.globeLibrary='true';
+    tag.onerror=()=>tag.remove();
+    document.head.append(tag);
+  };
+  if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:2500});
+  else setTimeout(warm,1200);
+}
+load().then(()=>{
+  warmGlobeLibrary();
+  if(!specimens.length){tools.title='Atlas tools; specimen data is unavailable';tools.querySelectorAll('button').forEach(b=>b.disabled=true);return}
+});
 window.RocksAtlas={openExhibit,showGlobe,hideGlobe};
 })();
