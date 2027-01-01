@@ -104,12 +104,19 @@ async function showGlobe(){
         .pointsData(specimens)
         .pointLat(d=>d.lat)
         .pointLng(d=>d.lon)
-        .pointColor(d=>typeColor(d.type))
-        .pointRadius(1.7)
-        .pointAltitude(.035)
+        .pointColor(d=>d.isCluster?'#f0b45c':typeColor(d.type))
+        .pointRadius(d=>d.isCluster?Math.min(3.1,1.7+Math.log2(d.count)*.38):1.7)
+        .pointAltitude(d=>d.isCluster?.055:.035)
         .pointResolution(20)
-        .pointLabel(d=>'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+esc(d.name)+'</b><br>'+esc(d.place)+'</div>')
-        .onPointClick(d=>openExhibit(d));
+        .pointLabel(d=>d.isCluster
+          ?'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+d.count+' specimens</b><br>Click to zoom in</div>'
+          :'<div style="font:500 13px Schibsted Grotesk,sans-serif;padding:5px 8px"><b>'+esc(d.name)+'</b><br>'+esc(d.place)+'</div>')
+        .onPointClick(d=>{
+          if(d.isCluster){
+            const current=globe.pointOfView().altitude||2.35;
+            globe.pointOfView({lat:d.lat,lng:d.lon,altitude:Math.max(.28,current*.48)},850);
+          }else openExhibit(d);
+        });
       const renderer=globe.renderer();
       renderer.setPixelRatio(Math.min(3,(window.devicePixelRatio||1)*1.5));
       globe.controls().autoRotate=false;
@@ -119,6 +126,34 @@ async function showGlobe(){
       globe.controls().zoomSpeed=.8;
       globe.enablePointerInteraction(true);
       globe.pointOfView({lat:15,lng:0,altitude:2.35},0);
+      let clusterFrame=0;
+      const refreshGlobeClusters=()=>{
+        if(clusterFrame||!globeHost?.classList.contains('active'))return;
+        clusterFrame=requestAnimationFrame(()=>{
+          clusterFrame=0;
+          const altitude=globe.pointOfView().altitude||2.35;
+          const cell=Math.max(2.2,Math.min(34,altitude*14));
+          const buckets=new Map();
+          for(const specimen of specimens){
+            if(altitude<=.62){buckets.set(specimen.id,{lat:specimen.lat,lng:specimen.lon,items:[specimen]});continue}
+            const x=Math.floor((specimen.lon+180)/cell),y=Math.floor((specimen.lat+90)/cell),key=x+':'+y;
+            if(!buckets.has(key))buckets.set(key,{lat:0,lng:0,items:[]});
+            const bucket=buckets.get(key);bucket.items.push(specimen);
+          }
+          const points=[];
+          for(const bucket of buckets.values()){
+            if(bucket.items.length===1){points.push(bucket.items[0]);continue}
+            const lat=bucket.items.reduce((n,d)=>n+d.lat,0)/bucket.items.length;
+            const sin=bucket.items.reduce((n,d)=>n+Math.sin(d.lon*Math.PI/180),0);
+            const cos=bucket.items.reduce((n,d)=>n+Math.cos(d.lon*Math.PI/180),0);
+            const lng=Math.atan2(sin,cos)*180/Math.PI;
+            points.push({id:'cluster-'+bucket.items.map(d=>d.id).join('-'),name:'Specimen group',place:bucket.items.map(d=>d.place).join(', '),lat,lng:lng,lon:lng,count:bucket.items.length,isCluster:true});
+          }
+          globe.pointsData(points);
+        });
+      };
+      globe.controls().addEventListener('change',refreshGlobeClusters);
+      refreshGlobeClusters();
       globeHost.querySelector('.globe-loading')?.remove();
       globeHost.dataset.loading='false';
       requestAnimationFrame(globeSize);
